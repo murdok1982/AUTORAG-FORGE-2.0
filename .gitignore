@@ -1,0 +1,38 @@
+# Entornos y dependencias
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+node_modules/
+tools/node/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage.xml
+.coverage
+htmlcov/
+*.tsbuildinfo
+
+# Secretos y configuración local
+.env
+.env.local
+*.pem
+*.key
+
+# Almacenamiento y datos de usuario (nunca versionar)
+storage/
+inbox/*
+!inbox/.gitkeep
+
+# Artefactos
+dist/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+*.log
+.DS_Store
+
+# Backups y modelos
+models/
+*.gguf
+*.onnx
