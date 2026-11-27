@@ -37,4 +37,4 @@
 | R-24 | KaTeX 0.11–0.18 advisory LOW (prototype pollution) | LOW | Pendiente T-075 | Render con `rehype-sanitize`; actualización breaking planificada |
 | R-25 | OCR bajo 2048 MB de RLIMIT_AS se bloquea | LOW | Documentado | Default 3072 MB configurable |
 | R-26 | Sin juez semántico LLM en evaluación | MEDIUM | Declarado | Métricas léxicas explícitas; no se presentan como veredicto |
-| R-27 | Cobertura global 84% (<85% objetivo) | LOW | Declarado | Módulos críticos ≥89–98%; tests nuevos en suites |
+| R-27 | Cobertura global 84% (<85% objetivo) | LOW | Declarado | Módulos críticos 82–98%; tests nuevos en suites |
