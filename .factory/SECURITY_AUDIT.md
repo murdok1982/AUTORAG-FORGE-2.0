@@ -53,7 +53,7 @@
 $ cd backend && uv run pytest tests/security -q
 # incluye: file_security, prompt_injection, citation_tampering,
 #          http_hardening, log_redaction, ssrf
-18 passed
+34 passed
 
 $ uv run pip-audit
 No known vulnerabilities found
