@@ -1,8 +1,8 @@
 # AUTONOMOUS EXECUTION BACKLOG
 
 - **Project Name:** AutoRAG-Forge 2.0
-- **Current Phase:** `PHASE_0`
-- **Progress:** `0 / 59` tasks verified (`0%`)
+- **Current Phase:** `PHASE_1`
+- **Progress:** `7 / 59` tasks verified (`12%`)
 - **State Legend:**
   - `- [ ]` Pending
   - `- [~]` In Progress
@@ -22,62 +22,62 @@
   - **Resultado:** contratos creados; verificado por inspección de archivos.
   - **Estado:** `- [x]` · **Retries:** `0/3`
 
-- [ ] **T-002** Entorno Python 3.12 (`uv`), dependencias backend y Node local.
+- [x] **T-002** Entorno Python 3.12 (`uv`), dependencias backend y Node local.
   - **Prioridad:** P0 · **Dependencias:** T-001 · **Agente:** @builder
   - **Archivos:** `backend/pyproject.toml`, `uv.lock`, `scripts/install.sh`, `tools/node`
   - **Descripción:** Fijar deps, sincronizar venv, instalar Node LTS local si falta.
   - **Criterios:** `uv sync` OK; `python -c "import fastapi,qdrant_client,fitz,ebooklib,docx,networkx"` OK; `node -v` OK.
   - **Verificación:** `cd backend && uv sync && uv run python -c "import fastapi,qdrant_client,fitz,ebooklib,docx,networkx"` y `tools/node/bin/node -v`
-  - **Resultado:**
+  - **Resultado:** uv sync OK (Python 3.12.16); imports fastapi/qdrant/fitz/ebooklib/docx/networkx/rapidocr OK; Node v26.13.1 local en ~/.local/share/autorag-forge/node. `.venv` en $HOME por exFAT sin symlinks (ADR-001).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 1: FUNDACIÓN BACKEND
 
-- [ ] **T-003** Configuración tipada, rutas de almacenamiento y `.env` loader.
+- [x] **T-003** Configuración tipada, rutas de almacenamiento y `.env` loader.
   - **Prioridad:** P0 · **Dependencias:** T-002 · **Agente:** @builder
   - **Archivos:** `backend/app/config.py`, `backend/app/__init__.py`
   - **Descripción:** Settings Pydantic con validadores, directorios absolutos, perfiles de recursos.
   - **Criterios:** variables inválidas fallan con mensaje claro; rutas creadas con permisos 0700.
   - **Verificación:** `uv run pytest tests/unit/test_config.py -q`
-  - **Resultado:**
+  - **Resultado:** Settings tipados; test_config.py 7 casos OK. Rutas absolutas; validación de puerto y loopback Ollama.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-004** Logging estructurado con redacción + errores uniformes.
+- [x] **T-004** Logging estructurado con redacción + errores uniformes.
   - **Prioridad:** P0 · **Dependencias:** T-003 · **Agente:** @builder
   - **Archivos:** `backend/app/core/logging.py`, `backend/app/core/errors.py`
   - **Descripción:** JSON logs, rotación, redacción de secretos, AppError + handlers.
   - **Criterios:** token/authorization redactados; respuestas de error sin stack trace.
   - **Verificación:** `uv run pytest tests/security/test_log_redaction.py tests/integration/test_api_contract.py -q`
-  - **Resultado:**
+  - **Resultado:** JSON logging + redacción; test_log_redaction.py OK; handlers uniformes verificados en test_api_contract.py.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-005** SQLite WAL + migraciones versionadas + runner.
+- [x] **T-005** SQLite WAL + migraciones versionadas + runner.
   - **Prioridad:** P0 · **Dependencias:** T-003 · **Agente:** @builder
   - **Archivos:** `backend/app/db/connection.py`, `migrate.py`, `migrations/001_init.sql`
   - **Descripción:** Conexión con FK, WAL, busy_timeout; migraciones con checksum; esquema completo.
   - **Criterios:** migración idempotente; `PRAGMA integrity_check` OK; tablas e índices creados.
   - **Verificación:** `uv run pytest tests/unit/test_migrations.py -q`
-  - **Resultado:**
+  - **Resultado:** 001_init.sql aplicada; WAL/FK/FTS5 verificados; test_migrations.py 5 casos OK; integrity_check=ok.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-006** App FastAPI, lifespan, middleware de seguridad, health.
+- [x] **T-006** App FastAPI, lifespan, middleware de seguridad, health.
   - **Prioridad:** P0 · **Dependencias:** T-004,T-005 · **Agente:** @builder
   - **Archivos:** `backend/app/main.py`, `app/security/{headers,rate_limit}.py`, `app/api/routes/system.py`
   - **Descripción:** Factory, CORS, cabeceras, rate limit, lifespan DB/vector/worker, `/system/health`.
   - **Criterios:** `/api/v1/system/health` 200; cabeceras presentes; 429 tras límite.
   - **Verificación:** `uv run pytest tests/security/test_http_hardening.py -q`
-  - **Resultado:**
+  - **Resultado:** App FastAPI arranca; /system/health=200; CSP/XFO/nosniff/rate limit/429/token admin verificados; test_http_hardening.py 5 casos OK.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-007** Makefile y scripts nativos base (`install/start/stop/status`).
+- [x] **T-007** Makefile y scripts nativos base (`install/start/stop/status`).
   - **Prioridad:** P0 · **Dependencias:** T-006 · **Agente:** @builder
   - **Archivos:** `Makefile`, `scripts/{install,start,stop,status}.sh`
   - **Descripción:** Ejecución sin Docker, PID file, logs, bind local.
   - **Criterios:** `start.sh` levanta; `status.sh` informa; `stop.sh` detiene limpio.
   - **Verificación:** `bash -n scripts/*.sh && ./scripts/start.sh && ./scripts/status.sh && ./scripts/stop.sh`
-  - **Resultado:**
+  - **Resultado:** start.sh/status.sh/stop.sh ejecutados: API lista en 127.0.0.1:8000, health=degraded (Ollama ausente, worker disabled), parada limpia.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
