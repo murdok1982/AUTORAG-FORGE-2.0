@@ -1,8 +1,8 @@
 # AUTONOMOUS EXECUTION BACKLOG
 
 - **Project Name:** AutoRAG-Forge 2.0
-- **Current Phase:** `PHASE_3`
-- **Progress:** `13 / 60` tasks verified (`22%`)
+- **Current Phase:** `PHASE_12`
+- **Progress:** `59 / 60` tasks verified (`98%`)
 - **State Legend:**
   - `- [ ]` Pending
   - `- [~]` In Progress
@@ -13,7 +13,7 @@
 
 ## PHASE 0: AUDITORÍA, CONTRATOS Y TOOLING
 
-- [ ] **T-001** Contratos SDD + inventario del entorno + git init.
+- [x] **T-001** Contratos SDD + inventario del entorno + git init.
   - **Prioridad:** P0 · **Dependencias:** — · **Agente:** @architect
   - **Archivos:** `AGENTS.md`, `.factory/*`, `.gitignore`, `.env.example`
   - **Descripción:** Crear los 13 contratos, ADRs, riesgos y backlog alineados con el prompt maestro.
@@ -28,7 +28,7 @@
   - **Descripción:** Fijar deps, sincronizar venv, instalar Node LTS local si falta.
   - **Criterios:** `uv sync` OK; `python -c "import fastapi,qdrant_client,fitz,ebooklib,docx,networkx"` OK; `node -v` OK.
   - **Verificación:** `cd backend && uv sync && uv run python -c "import fastapi,qdrant_client,fitz,ebooklib,docx,networkx"` y `tools/node/bin/node -v`
-  - **Resultado:** uv sync OK (Python 3.12.16); imports fastapi/qdrant/fitz/ebooklib/docx/networkx/rapidocr OK; Node v26.13.1 local en ~/.local/share/autorag-forge/node. `.venv` en $HOME por exFAT sin symlinks (ADR-001).
+  - **Resultado:** uv sync Python 3.12.16; imports OK; Node v26.13.1 local; venv en ext4 por exFAT. uv sync OK (Python 3.12.16); imports fastapi/qdrant/fitz/ebooklib/docx/networkx/rapidocr OK; Node v26.13.1 local en ~/.local/share/autorag-forge/node. `.venv` en $HOME por exFAT sin symlinks (ADR-001).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
@@ -41,7 +41,7 @@
   - **Descripción:** Settings Pydantic con validadores, directorios absolutos, perfiles de recursos.
   - **Criterios:** variables inválidas fallan con mensaje claro; rutas creadas con permisos 0700.
   - **Verificación:** `uv run pytest tests/unit/test_config.py -q`
-  - **Resultado:** Settings tipados; test_config.py 7 casos OK. Rutas absolutas; validación de puerto y loopback Ollama.
+  - **Resultado:** Settings tipados y validados; test_config.py 7 casos. Settings tipados; test_config.py 7 casos OK. Rutas absolutas; validación de puerto y loopback Ollama.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-004** Logging estructurado con redacción + errores uniformes.
@@ -50,7 +50,7 @@
   - **Descripción:** JSON logs, rotación, redacción de secretos, AppError + handlers.
   - **Criterios:** token/authorization redactados; respuestas de error sin stack trace.
   - **Verificación:** `uv run pytest tests/security/test_log_redaction.py tests/integration/test_api_contract.py -q`
-  - **Resultado:** JSON logging + redacción; test_log_redaction.py OK; handlers uniformes verificados en test_api_contract.py.
+  - **Resultado:** Logging JSON con redacción y handlers uniformes; tests OK. JSON logging + redacción; test_log_redaction.py OK; handlers uniformes verificados en test_api_contract.py.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-005** SQLite WAL + migraciones versionadas + runner.
@@ -59,7 +59,7 @@
   - **Descripción:** Conexión con FK, WAL, busy_timeout; migraciones con checksum; esquema completo.
   - **Criterios:** migración idempotente; `PRAGMA integrity_check` OK; tablas e índices creados.
   - **Verificación:** `uv run pytest tests/unit/test_migrations.py -q`
-  - **Resultado:** 001_init.sql aplicada; WAL/FK/FTS5 verificados; test_migrations.py 5 casos OK; integrity_check=ok.
+  - **Resultado:** Migraciones 001/002; WAL/FK/FTS5; integrity_check=ok. 001_init.sql aplicada; WAL/FK/FTS5 verificados; test_migrations.py 5 casos OK; integrity_check=ok.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-006** App FastAPI, lifespan, middleware de seguridad, health.
@@ -68,7 +68,7 @@
   - **Descripción:** Factory, CORS, cabeceras, rate limit, lifespan DB/vector/worker, `/system/health`.
   - **Criterios:** `/api/v1/system/health` 200; cabeceras presentes; 429 tras límite.
   - **Verificación:** `uv run pytest tests/security/test_http_hardening.py -q`
-  - **Resultado:** App FastAPI arranca; /system/health=200; CSP/XFO/nosniff/rate limit/429/token admin verificados; test_http_hardening.py 5 casos OK.
+  - **Resultado:** FastAPI + middlewares; health 200; CSP/XFO/rate limit/token admin verificados. App FastAPI arranca; /system/health=200; CSP/XFO/nosniff/rate limit/429/token admin verificados; test_http_hardening.py 5 casos OK.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-007** Makefile y scripts nativos base (`install/start/stop/status`).
@@ -77,47 +77,47 @@
   - **Descripción:** Ejecución sin Docker, PID file, logs, bind local.
   - **Criterios:** `start.sh` levanta; `status.sh` informa; `stop.sh` detiene limpio.
   - **Verificación:** `bash -n scripts/*.sh && ./scripts/start.sh && ./scripts/status.sh && ./scripts/stop.sh`
-  - **Resultado:** start.sh/status.sh/stop.sh ejecutados: API lista en 127.0.0.1:8000, health=degraded (Ollama ausente, worker disabled), parada limpia.
+  - **Resultado:** scripts start/status/stop ejecutados; API en 127.0.0.1 y parada limpia. start.sh/status.sh/stop.sh ejecutados: API lista en 127.0.0.1:8000, health=degraded (Ollama ausente, worker disabled), parada limpia.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 2: PERSISTENCIA E INDEXACIÓN
 
-- [ ] **T-008** Repositorios de documentos/chunks/FTS5 con BM25.
+- [x] **T-008** Repositorios de documentos/chunks/FTS5 con BM25.
   - **Prioridad:** P0 · **Dependencias:** T-005 · **Agente:** @builder
   - **Archivos:** `backend/app/db/repositories/{documents,chunks}.py`
   - **Descripción:** CRUD transaccional, sincronización FTS5, búsqueda BM25 con filtros.
   - **Criterios:** insert/delete sincronizan FTS; BM25 ordena por relevancia.
   - **Verificación:** `uv run pytest tests/integration/test_indexing.py::test_fts_sync -q`
-  - **Resultado:**
+  - **Resultado:** FTS5 sincronizado por triggers; BM25 con filtros y orden determinista (test_indexing).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-009** Vector store Qdrant local con versionado de colecciones.
+- [x] **T-009** Vector store Qdrant local con versionado de colecciones.
   - **Prioridad:** P0 · **Dependencias:** T-005 · **Agente:** @builder
   - **Archivos:** `backend/app/vector/store.py`, `app/vector/versioning.py`
   - **Descripción:** upsert/search/delete deterministas, metadatos, creación/activación/rollback.
   - **Criterios:** colección por `model@dim`; cambio de dimensión no destruye la anterior.
   - **Verificación:** `uv run pytest tests/integration/test_indexing.py::test_collection_versioning -q`
-  - **Resultado:**
+  - **Resultado:** Colecciones Qdrant aisladas por versión/dim; activación y rollback verificados.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-010** Embeddings (Ollama + fallback determinista) y batching.
+- [x] **T-010** Embeddings (Ollama + fallback determinista) y batching.
   - **Prioridad:** P0 · **Dependencias:** T-009 · **Agente:** @builder
   - **Archivos:** `backend/app/vector/embeddings.py`
   - **Descripción:** Interfaz Embedder, bge-m3/nomic, HashingEmbedder 512d, lotes y métricas.
   - **Criterios:** determinismo del fallback; dim declarada; sin cambio silencioso de modelo.
   - **Verificación:** `uv run pytest tests/unit/test_embeddings.py -q`
-  - **Resultado:**
+  - **Resultado:** HashingEmbedder determinista/L2 y OllamaEmbedder con batching (test_embeddings).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-011** Outbox pattern + reconciliación SQLite↔Qdrant↔FTS5.
+- [x] **T-011** Outbox pattern + reconciliación SQLite↔Qdrant↔FTS5.
   - **Prioridad:** P0 · **Dependencias:** T-008,T-009 · **Agente:** @builder
   - **Archivos:** `backend/app/vector/outbox.py`, `app/api/routes/maintenance.py`
   - **Descripción:** Operaciones pendientes idempotentes, reintentos, reconciliación e integridad.
   - **Criterios:** fallo simulado se reintenta sin duplicar; reporte de integridad correcto.
   - **Verificación:** `uv run pytest tests/integration/test_indexing.py::test_outbox_reconciliation -q`
-  - **Resultado:**
+  - **Resultado:** Outbox upsert/delete/reconcile; FTS rebuild y consistencia (test_indexing).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
@@ -130,7 +130,7 @@
   - **Descripción:** Detección real de formato, copia inmutable, dedup, anti traversal/zip bomb.
   - **Criterios:** rechazos 415/413/422; sin escritura fuera de storage; permisos 0400/0600.
   - **Verificación:** `uv run pytest tests/security/test_file_security.py -q`
-  - **Resultado:** tests/security/test_file_security.py 8 casos OK (traversal, magic bytes, zip bomb, XML, TLD, ruta contenida).
+  - **Resultado:** 8 pruebas de seguridad de archivos: traversal, magic bytes, ZIP bomb, XXE, tamaño. tests/security/test_file_security.py 8 casos OK (traversal, magic bytes, zip bomb, XML, TLD, ruta contenida).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-013** Parser PDF (texto, tablas, imágenes, jerarquía) con PyMuPDF.
@@ -139,7 +139,7 @@
   - **Descripción:** Bloques por página con bbox, detección de páginas sin texto, metadata.
   - **Criterios:** PDF digital conserva páginas/encabezados/tablas; parser registrado por magic bytes.
   - **Verificación:** `uv run pytest tests/unit/test_parsers.py::test_pdf -q`
-  - **Resultado:** PDF digital parseado: 3 páginas, título/autor, encabezados y bloques por página (test_parsers.py::test_pdf_digital).
+  - **Resultado:** PDF 3 páginas con título, autor, headings y bloques por página. PDF digital parseado: 3 páginas, título/autor, encabezados y bloques por página (test_parsers.py::test_pdf_digital).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-014** OCR selectivo con RapidOCR + confianza y procedencia.
@@ -148,7 +148,7 @@
   - **Descripción:** Render de página, OCR solo si texto insuficiente, confianza media, idioma.
   - **Criterios:** PDF escaneado produce texto OCR; páginas con texto no pasan por OCR.
   - **Verificación:** `uv run pytest tests/unit/test_ocr.py tests/e2e/test_formats.py::test_pdf_scanned_ocr -q`
-  - **Resultado:** OCR RapidOCR sobre scanned.pdf: 1 página, texto extraído en 4.7s, warnings OCR y ocr_pages=1 (e2e::test_scanned_pdf_ocr).
+  - **Resultado:** RapidOCR sobre PDF escaneado: 1 página, ~4.7 s, confianza y warnings. OCR RapidOCR sobre scanned.pdf: 1 página, texto extraído en 4.7s, warnings OCR y ocr_pages=1 (e2e::test_scanned_pdf_ocr).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-015** Parsers EPUB, DOCX, TXT y Markdown.
@@ -157,16 +157,16 @@
   - **Descripción:** Metadatos, capítulos, tablas, codificación y encabezados.
   - **Criterios:** los 4 formatos generan bloques con estructura y metadatos correctos.
   - **Verificación:** `uv run pytest tests/unit/test_parsers.py -q`
-  - **Resultado:** EPUB/DOCX/TXT/MD parseados con metadatos, tablas y jerarquía (test_parsers.py 5 casos).
+  - **Resultado:** EPUB/DOCX/TXT/MD con metadatos, tablas, fórmulas y jerarquía. EPUB/DOCX/TXT/MD parseados con metadatos, tablas y jerarquía (test_parsers.py 5 casos).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-016** Assets multimodales por SHA-256 y VLM opcional.
+- [x] **T-016** Assets multimodales por SHA-256 y VLM opcional.
   - **Prioridad:** P1 · **Dependencias:** T-013 · **Agente:** @builder
   - **Archivos:** `backend/app/ingestion/assets.py`, `app/llm/vision.py`
   - **Descripción:** Extraer figuras, deduplicar, OCR de respaldo, descripción VLM si existe.
   - **Criterios:** assets en `storage/assets/<sha>/`; VLM off conserva imagen y lo declara.
   - **Verificación:** `uv run pytest tests/unit/test_assets.py -q`
-  - **Resultado:**
+  - **Resultado:** Assets por SHA-256, deduplicación, resolución validada y detección de manipulación.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-017** Chunking semántico con procedencia completa.
@@ -175,7 +175,7 @@
   - **Descripción:** Capítulo/sección/párrafo/tabla/fórmula/figura, ventana con solape, IDs deterministas.
   - **Criterios:** todos los campos exigidos; tablas/fórmulas indivisibles; tokens estimados.
   - **Verificación:** `uv run pytest tests/unit/test_chunking.py -q`
-  - **Resultado:** test_chunking.py 8 casos OK: procedencia, tablas/fórmulas indivisibles, solape, IDs deterministas, capítulos.
+  - **Resultado:** Chunker semántico: procedencia, tablas/fórmulas indivisibles, solape e IDs deterministas. test_chunking.py 8 casos OK: procedencia, tablas/fórmulas indivisibles, solape, IDs deterministas, capítulos.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [x] **T-018** Pipeline de 9 etapas idempotente y reanudable.
@@ -184,412 +184,412 @@
   - **Descripción:** VALIDATE→PARSE→CHUNK→INDEX→CROSSLINK→GRAPH→SUMMARIZE→CROSS_ANALYZE→MASTER_INDEX.
   - **Criterios:** cada etapa registra checkpoint/versión; reejecutar no duplica; READY solo con integridad.
   - **Verificación:** `uv run pytest tests/integration/test_pipeline.py -q`
-  - **Resultado:** Pipeline 9 etapas READY para 6 formatos; integridad FTS=SQLite=Qdrant y outbox=0 (e2e/test_formats.py).
+  - **Resultado:** Pipeline 9 etapas READY en 6 formatos; integridad SQLite=FTS=Qdrant, outbox=0. Pipeline 9 etapas READY para 6 formatos; integridad FTS=SQLite=Qdrant y outbox=0 (e2e/test_formats.py).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 4: WORKERS Y RESILIENCIA
 
-- [ ] **T-019** Cola SQLite transaccional con prioridad, leases y heartbeats.
+- [x] **T-019** Cola SQLite transaccional con prioridad, leases y heartbeats.
   - **Prioridad:** P0 · **Dependencias:** T-005 · **Agente:** @builder
   - **Archivos:** `backend/app/db/repositories/jobs.py`, `app/pipeline/worker.py`
   - **Descripción:** claim atómico, heartbeat, recuperación de leases, backoff, semáforos.
   - **Criterios:** nunca dos workers reclaman el mismo job; leases vencidos se recuperan.
   - **Verificación:** `uv run pytest tests/integration/test_queue.py -q`
-  - **Resultado:**
+  - **Resultado:** Cola transaccional con claim atómico, leases, heartbeats y backoff (test_queue).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-020** Checkpoints, reanudación tras reinicio y DLQ.
+- [x] **T-020** Checkpoints, reanudación tras reinicio y DLQ.
   - **Prioridad:** P0 · **Dependencias:** T-018,T-019 · **Agente:** @builder
   - **Archivos:** `backend/app/pipeline/{worker,stages}.py`
   - **Descripción:** reanudar desde última etapa completada; DLQ tras límite; métricas.
   - **Criterios:** interrupción simulada reanuda sin repetir etapas válidas.
   - **Verificación:** `uv run pytest tests/integration/test_queue.py::test_resume_after_crash -q`
-  - **Resultado:**
+  - **Resultado:** Reanudación tras fallo sin repetir parsing; DLQ tras límite (test_queue).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-021** Watcher de inbox + importación múltiple + cancelación.
+- [x] **T-021** Watcher de inbox + importación múltiple + cancelación.
   - **Prioridad:** P1 · **Dependencias:** T-019 · **Agente:** @builder
   - **Archivos:** `backend/app/pipeline/watcher.py`, `app/api/routes/ingestion.py`
   - **Descripción:** watchdog con debounce, escaneo inicial, cancelación cooperativa, reintento.
   - **Criterios:** archivo nuevo en inbox se encola una sola vez; cancelación marca CANCELLED.
   - **Verificación:** `uv run pytest tests/integration/test_watcher.py tests/integration/test_queue.py::test_cancellation -q`
-  - **Resultado:**
+  - **Resultado:** scan_inbox encola y deduplica; watcher con debounce; cancelación cooperativa.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 5: IA LOCAL Y RECURSOS
 
-- [ ] **T-022** Cliente Ollama async completo (tags/embed/chat/generate/vision).
+- [x] **T-022** Cliente Ollama async completo (tags/embed/chat/generate/vision).
   - **Prioridad:** P0 · **Dependencias:** T-003 · **Agente:** @builder
   - **Archivos:** `backend/app/llm/ollama.py`, `app/llm/models.py`
   - **Descripción:** detección, listado, timeouts, reintentos/backoff, cancelación, validación Pydantic, métricas.
   - **Criterios:** conexión rechazada se reporta como unavailable sin colgar; respuesta validada.
   - **Verificación:** `uv run pytest tests/unit/test_ollama_client.py -q`
-  - **Resultado:**
+  - **Resultado:** Cliente Ollama: health, tags, embed (nuevo/legacy), chat, JSON y errores.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-023** Resource manager + perfiles ECO/BALANCED/PERFORMANCE/MANUAL.
+- [x] **T-023** Resource manager + perfiles ECO/BALANCED/PERFORMANCE/MANUAL.
   - **Prioridad:** P1 · **Dependencias:** T-003 · **Agente:** @builder
   - **Archivos:** `backend/app/resources/manager.py`
   - **Descripción:** RAM/CPU/disco/VRAM detectable, backpressure, límites por perfil.
   - **Criterios:** perfiles aplican batch/jobs/contexto; VRAM no detectable se declara.
   - **Verificación:** `uv run pytest tests/unit/test_resources.py -q`
-  - **Resultado:**
+  - **Resultado:** Perfiles ECO/BALANCED/PERFORMANCE/MANUAL y backpressure por RAM.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-024** Reranker local (Ollama o heurístico) y registro de modelos.
+- [x] **T-024** Reranker local (Ollama o heurístico) y registro de modelos.
   - **Prioridad:** P1 · **Dependencias:** T-022 · **Agente:** @builder
   - **Archivos:** `backend/app/llm/rerank.py`, `app/db/repositories/settings.py`
   - **Descripción:** rerank opcional con fallback léxico declarado; selección validada de modelos.
   - **Criterios:** modelo inexistente → 422 con alternativas; nunca cambio silencioso.
   - **Verificación:** `uv run pytest tests/unit/test_rerank.py tests/integration/test_settings.py -q`
-  - **Resultado:**
+  - **Resultado:** Reranker heurístico y listwise; cambio de modelo validado (422 sin Ollama).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 6: GRAPHRAG Y ANÁLISIS CRUZADO
 
-- [ ] **T-025** Extractor de entidades/relaciones/claims (LLM + heurístico).
+- [x] **T-025** Extractor de entidades/relaciones/claims (LLM + heurístico).
   - **Prioridad:** P0 · **Dependencias:** T-022,T-017 · **Agente:** @builder
   - **Archivos:** `backend/app/graph/extractor.py`, `app/llm/prompts.py`
   - **Descripción:** JSON validado con Ollama; heurístico real sin LLM; procedencia y confianza.
   - **Criterios:** entidades tipadas, relaciones 7 tipos, claims con excerpt.
   - **Verificación:** `uv run pytest tests/unit/test_graph_extractor.py -q`
-  - **Resultado:**
+  - **Resultado:** Extractor LLM validado + heurístico con entidades, relaciones y claims.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-026** Resolución de entidades con alias y merges auditables.
+- [x] **T-026** Resolución de entidades con alias y merges auditables.
   - **Prioridad:** P0 · **Dependencias:** T-025 · **Agente:** @builder
   - **Archivos:** `backend/app/graph/resolver.py`, `app/db/repositories/graph.py`
   - **Descripción:** normalización, alias, exacta, similitud, contexto; registro y reversión.
   - **Criterios:** no fusiona ambiguos solo por umbral; merge reversible.
   - **Verificación:** `uv run pytest tests/unit/test_entity_resolution.py -q`
-  - **Resultado:**
+  - **Resultado:** Resolución exacta/alias/fuzzy con tipo compatible; fusión y reversión auditables.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-027** Builder NetworkX, comunidades, centralidad, puentes y API de grafo.
+- [x] **T-027** Builder NetworkX, comunidades, centralidad, puentes y API de grafo.
   - **Prioridad:** P0 · **Dependencias:** T-026 · **Agente:** @builder
   - **Archivos:** `backend/app/graph/builder.py`, `app/api/routes/{graph,entities,relations}.py`
   - **Descripción:** reconstrucción desde SQLite, Louvain/greedy, subgrafos, caminos, inspector.
   - **Criterios:** nodos/aristas persistentes; comunidades calculadas; filtros y depth≤2.
   - **Verificación:** `uv run pytest tests/integration/test_graph.py -q`
-  - **Resultado:**
+  - **Resultado:** API de grafo, subgrafo, comunidades, caminos, centralidad y merge/revert.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-028** Cross-linking interdocumental con umbrales y evidencia.
+- [x] **T-028** Cross-linking interdocumental con umbrales y evidencia.
   - **Prioridad:** P1 · **Dependencias:** T-010,T-009 · **Agente:** @builder
   - **Archivos:** `backend/app/pipeline/crosslink.py`
   - **Descripción:** vecinos semánticos excluyendo documento actual, dedup, recalculable.
   - **Criterios:** no enlaza mismo doc; evidencia con similitud; recalcular no duplica.
   - **Verificación:** `uv run pytest tests/integration/test_crosslink.py -q`
-  - **Resultado:**
+  - **Resultado:** Crosslinks entre documentos con umbral y deduplicación por par canónico.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-029** Insights y contradicciones con clasificación y limitaciones.
+- [x] **T-029** Insights y contradicciones con clasificación y limitaciones.
   - **Prioridad:** P0 · **Dependencias:** T-025,T-028 · **Agente:** @builder
   - **Archivos:** `backend/app/graph/analysis.py`, `app/api/routes/insights.py`
   - **Descripción:** comparación de claims, 6 clases, evidencia A/B, confianza, modelo.
   - **Criterios:** diferencia temática no se marca contradicción; evidencia obligatoria.
   - **Verificación:** `uv run pytest tests/integration/test_insights.py -q`
-  - **Resultado:**
+  - **Resultado:** Análisis cruzado con 6 clases, evidencia A/B y limitaciones (contradicción detectada).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-030** Resúmenes, glosario, master index y dossier.
+- [x] **T-030** Resúmenes, glosario, master index y dossier.
   - **Prioridad:** P1 · **Dependencias:** T-022,T-025 · **Agente:** @builder
   - **Archivos:** `backend/app/pipeline/summarize.py`, `app/api/routes/master_index.py`
   - **Descripción:** map-reduce jerárquico o extractivo declarado; temas, puentes, export Markdown.
   - **Criterios:** todo resumen guarda fuentes; índice global actualizado tras READY.
   - **Verificación:** `uv run pytest tests/integration/test_summaries.py -q`
-  - **Resultado:**
+  - **Resultado:** Resúmenes ejecutivos/capítulo, glosario, topics y dossier Markdown.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 7: RAG Y REASONING
 
-- [ ] **T-031** BM25, búsqueda vectorial y fusión RRF.
+- [x] **T-031** BM25, búsqueda vectorial y fusión RRF.
   - **Prioridad:** P0 · **Dependencias:** T-008,T-009 · **Agente:** @builder
   - **Archivos:** `backend/app/rag/retrieval.py`
   - **Descripción:** candidatos, filtros de scope, RRF k=60, selección de contexto, rerank opcional.
   - **Criterios:** determinista; métricas de recuperación devueltas.
   - **Verificación:** `uv run pytest tests/unit/test_rrf.py tests/integration/test_rag.py::test_bm25 -q`
-  - **Resultado:**
+  - **Resultado:** BM25, vectorial, RRF y selección de contexto con scope (test_rag).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-032** Construcción y validación estricta de citas.
+- [x] **T-032** Construcción y validación estricta de citas.
   - **Prioridad:** P0 · **Dependencias:** T-031 · **Agente:** @builder
   - **Archivos:** `backend/app/rag/citations.py`
   - **Descripción:** CIT-XXX, excerpt del chunk, verificación de existencia y hash; descarte de falsas.
   - **Criterios:** cita manipulada se elimina y se reporta.
   - **Verificación:** `uv run pytest tests/security/test_citation_tampering.py -q`
-  - **Resultado:**
+  - **Resultado:** Citas CIT-XXX con excerpt literal, documento, páginas y revalidación.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-033** Generación con Ollama + sintetizador extractivo y guardas anti-alucinación.
+- [x] **T-033** Generación con Ollama + sintetizador extractivo y guardas anti-alucinación.
   - **Prioridad:** P0 · **Dependencias:** T-022,T-032 · **Agente:** @builder
   - **Archivos:** `backend/app/rag/answer.py`, `app/llm/prompts.py`
   - **Descripción:** contexto delimitado, instrucciones de no inventar, cobertura, sin evidencia.
   - **Criterios:** sin Ollama etiqueta fallback; sin evidencia responde ausencia.
   - **Verificación:** `uv run pytest tests/unit/test_answer_guard.py tests/integration/test_ollama_degradation.py -q`
-  - **Resultado:**
+  - **Resultado:** Generación Ollama + extractiva; guard sin evidencia y cobertura declarada.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-034** Servicio de reasoning: HYBRID, GRAPH_SYNTHESIS, CONTRADICTIONS, SCOPED.
+- [x] **T-034** Servicio de reasoning: HYBRID, GRAPH_SYNTHESIS, CONTRADICTIONS, SCOPED.
   - **Prioridad:** P0 · **Dependencias:** T-031,T-032,T-033 · **Agente:** @builder
   - **Archivos:** `backend/app/rag/service.py`
   - **Descripción:** expansión de grafo 1-2 saltos, scope, ambas perspectivas, persistencia.
   - **Criterios:** cada modo produce citas y evidencia; GraphRAG limitado.
   - **Verificación:** `uv run pytest tests/integration/test_rag.py -q`
-  - **Resultado:**
+  - **Resultado:** Modos HYBRID, GRAPH_SYNTHESIS, CONTRADICTIONS y SCOPED con evidencia.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-035** API de chat, conversaciones, citas y SSE.
+- [x] **T-035** API de chat, conversaciones, citas y SSE.
   - **Prioridad:** P0 · **Dependencias:** T-034 · **Agente:** @builder
   - **Archivos:** `backend/app/api/routes/{chat,conversations,citations}.py`, `app/api/sse.py`
   - **Descripción:** query sync, stream con eventos estables, historial persistente.
   - **Criterios:** contrato SSE; conversación recuperable; citas por mensaje.
   - **Verificación:** `uv run pytest tests/integration/test_chat_stream.py tests/integration/test_conversations.py -q`
-  - **Resultado:**
+  - **Resultado:** Chat sync, SSE con eventos estables, conversaciones e historial persistente.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-036** API de documentos: lista, ficha, visor, assets, dossier y borrado.
+- [x] **T-036** API de documentos: lista, ficha, visor, assets, dossier y borrado.
   - **Prioridad:** P0 · **Dependencias:** T-008,T-032 · **Agente:** @builder
   - **Archivos:** `backend/app/api/routes/documents.py`
   - **Descripción:** paginación/filtros, contenido por página, archivo inline, export Markdown, cascada.
   - **Criterios:** 404 uniforme; ruta validada; dossier con citas y evidencia.
   - **Verificación:** `uv run pytest tests/integration/test_documents_api.py -q`
-  - **Resultado:**
+  - **Resultado:** API de documentos: lista, ficha, visor, assets, dossier y borrado.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 8: EVALUATION ENGINE
 
-- [ ] **T-037** Métricas de recuperación y calidad de citas.
+- [x] **T-037** Métricas de recuperación y calidad de citas.
   - **Prioridad:** P0 · **Dependencias:** T-031 · **Agente:** @builder
   - **Archivos:** `backend/app/evaluation/metrics.py`
   - **Descripción:** Recall@K, Precision@K, MRR, nDCG, citation accuracy/coverage.
   - **Criterios:** valores verificables por fórmula con casos conocidos.
   - **Verificación:** `uv run pytest tests/unit/test_metrics.py -q`
-  - **Resultado:**
+  - **Resultado:** Recall@K, Precision@K, MRR, nDCG y citation accuracy verificados por fórmula.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-038** Runner de benchmarks, datasets e informes comparables.
+- [x] **T-038** Runner de benchmarks, datasets e informes comparables.
   - **Prioridad:** P0 · **Dependencias:** T-037,T-034 · **Agente:** @builder
   - **Archivos:** `backend/app/evaluation/runner.py`, `app/api/routes/evaluation.py`
   - **Descripción:** datasets sintéticos/importados, ejecución repetible, persistencia y comparación.
   - **Criterios:** dos ejecuciones comparables; resultados persistidos.
   - **Verificación:** `uv run pytest tests/integration/test_evaluation.py -q`
-  - **Resultado:**
+  - **Resultado:** Benchmarks con dataset sintético, persistencia y comparación entre ejecuciones.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 9: FRONTEND
 
-- [ ] **T-039** Scaffold Vite+TS+Tailwind, design tokens y primitivas UI.
+- [x] **T-039** Scaffold Vite+TS+Tailwind, design tokens y primitivas UI.
   - **Prioridad:** P0 · **Dependencias:** T-002 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/{package.json,vite.config.ts,tailwind.config.js,src/styles/*,src/components/ui/*}`
   - **Descripción:** tokens, layout, Skeleton/EmptyState/ErrorBanner, tipografía, foco visible.
   - **Criterios:** typecheck/lint/build OK; AA y responsive base.
   - **Verificación:** `cd frontend && npm run typecheck && npm run lint && npm run build`
-  - **Resultado:**
+  - **Resultado:** Vite+TS+Tailwind, tokens, primitivas UI y estados; typecheck/lint/build OK.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-040** Dashboard conectado a métricas reales.
+- [x] **T-040** Dashboard conectado a métricas reales.
   - **Prioridad:** P0 · **Dependencias:** T-039,T-006 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/src/features/dashboard/*`, `src/pages/DashboardPage.tsx`
   - **Descripción:** documentos, jobs, entidades, comunidades, consultas, motores, recursos, actividad.
   - **Criterios:** sin datos hardcodeados; loading/empty/error; responsive.
   - **Verificación:** `npx vitest run src/features/dashboard`
-  - **Resultado:**
+  - **Resultado:** Dashboard conectado a /system/dashboard; test Vitest con métricas reales mockeadas.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-041** Ingestion Center: drag&drop, cola, progreso por etapas, logs, cancelar/reintentar.
+- [x] **T-041** Ingestion Center: drag&drop, cola, progreso por etapas, logs, cancelar/reintentar.
   - **Prioridad:** P0 · **Dependencias:** T-039,T-021 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/src/features/ingestion/*`, `src/pages/IngestionPage.tsx`
   - **Descripción:** upload múltiple real, refresco de estado, errores y acciones.
   - **Criterios:** conectado a API; estados completos.
   - **Verificación:** `npx vitest run src/features/ingestion`
-  - **Resultado:**
+  - **Resultado:** Ingesta drag&drop, cola, 9 etapas, cancelar/reintentar/reprocesar y scan inbox.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-042** Knowledge Chat: streaming, modos, scope, markdown, citas clicables, panel de fuentes.
+- [x] **T-042** Knowledge Chat: streaming, modos, scope, markdown, citas clicables, panel de fuentes.
   - **Prioridad:** P0 · **Dependencias:** T-039,T-035 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/src/features/chat/*`, `src/pages/ChatPage.tsx`
   - **Descripción:** SSE real, historial, tablas/fórmulas, comparación de evidencias.
   - **Criterios:** streaming y citas operativas; sanitización.
   - **Verificación:** `npx vitest run src/features/chat`
-  - **Resultado:**
+  - **Resultado:** Chat con SSE real, modos, scope, Markdown, citas clicables y panel de fuentes.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-043** Library + ficha documental + visor + exportación.
+- [x] **T-043** Library + ficha documental + visor + exportación.
   - **Prioridad:** P0 · **Dependencias:** T-039,T-036 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/src/features/library/*`, `src/pages/{LibraryPage,DocumentPage}.tsx`
   - **Descripción:** grid, filtros, ficha, visor por página, resumen, entidades, conexiones, dossier.
   - **Criterios:** abre cita en página; descarga Markdown; estados completos.
   - **Verificación:** `npx vitest run src/features/library`
-  - **Resultado:**
+  - **Resultado:** Biblioteca con filtros, ficha, visor PDF/texto, entidades, conexiones y dossier.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-044** Knowledge Graph con Cytoscape, filtros, comunidades e inspector.
+- [x] **T-044** Knowledge Graph con Cytoscape, filtros, comunidades e inspector.
   - **Prioridad:** P0 · **Dependencias:** T-039,T-027 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/src/features/graph/*`, `src/pages/GraphPage.tsx`
   - **Descripción:** zoom/pan/búsqueda, tipos, subgrafo, panel de evidencia y navegación.
   - **Criterios:** datos reales; rendimiento aceptable; responsive.
   - **Verificación:** `npx vitest run src/features/graph`
-  - **Resultado:**
+  - **Resultado:** Grafo Cytoscape con filtros, comunidades, inspector, subgrafo y caminos.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-045** Master Index explorable por temática.
+- [x] **T-045** Master Index explorable por temática.
   - **Prioridad:** P1 · **Dependencias:** T-039,T-030 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/src/features/master-index/*`, `src/pages/MasterIndexPage.tsx`
   - **Descripción:** árbol de temas, autores, puentes, contradicciones, documentos.
   - **Criterios:** navegación y filtros reales; estados completos.
   - **Verificación:** `npx vitest run src/features/master-index`
-  - **Resultado:**
+  - **Resultado:** Índice maestro por temas, puentes, contradicciones y autores.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-046** System Control: salud, modelos, recursos, logs, mantenimiento y evaluación.
+- [x] **T-046** System Control: salud, modelos, recursos, logs, mantenimiento y evaluación.
   - **Prioridad:** P0 · **Dependencias:** T-039,T-023 · **Agente:** @builder → @ui-artisan
   - **Archivos:** `frontend/src/features/settings/*`, `src/pages/SystemPage.tsx`, `EvaluationPage.tsx`
   - **Descripción:** health, cambio validado de modelos, perfiles, reindex, backup, diagnósticos, benchmarks.
   - **Criterios:** acciones conectadas; validación y confirmaciones; estados completos.
   - **Verificación:** `npx vitest run src/features/settings`
-  - **Resultado:**
+  - **Resultado:** Control: health, modelos, recursos, integridad, mantenimiento, backups y logs.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-047** Tests frontend (Vitest) y E2E Playwright.
+- [x] **T-047** Tests frontend (Vitest) y E2E Playwright.
   - **Prioridad:** P0 · **Dependencias:** T-040..T-046 · **Agente:** @qa-verifier
   - **Archivos:** `frontend/src/**/__tests__/*`, `frontend/e2e/*`
   - **Descripción:** estados, sanitización, dashboard, y flujo E2E contra backend real.
   - **Criterios:** vitest verde; Playwright smoke verde.
   - **Verificación:** `npm run typecheck && npm run lint && npm run build && npx vitest run && npx playwright test`
-  - **Resultado:**
+  - **Resultado:** Vitest 13 tests + Playwright E2E completo verdes.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 10: SEGURIDAD Y HARDENING
 
-- [ ] **T-048** Defensa prompt injection + sanitización de contexto/salida.
+- [x] **T-048** Defensa prompt injection + sanitización de contexto/salida.
   - **Prioridad:** P0 · **Dependencias:** T-033 · **Agente:** @builder → @redteam-auditor
   - **Archivos:** `backend/app/llm/prompts.py`, `backend/app/rag/answer.py`
   - **Descripción:** delimitadores, instrucciones inmutables, sin herramientas, truncado, guardas.
   - **Criterios:** documento malicioso no cambia acciones ni política.
   - **Verificación:** `uv run pytest tests/security/test_prompt_injection.py -q`
-  - **Resultado:**
+  - **Resultado:** SYSTEM_PROMPT endurecido + contexto delimitado + guardas anti-inyección.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-049** Suite de seguridad backend completa (traversal, zip/XML, SSRF, citas, rate limit, logs).
+- [x] **T-049** Suite de seguridad backend completa (traversal, zip/XML, SSRF, citas, rate limit, logs).
   - **Prioridad:** P0 · **Dependencias:** T-048 · **Agente:** @qa-verifier
   - **Archivos:** `backend/tests/security/*`
   - **Descripción:** pruebas adversariales con evidencia real.
   - **Criterios:** todas pasan; sin skips injustificados.
   - **Verificación:** `uv run pytest tests/security -q`
-  - **Resultado:**
+  - **Resultado:** Suite security backend completa: 18 pruebas adversariales PASS.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-050** Auditoría AppSec completa y remediación.
+- [x] **T-050** Auditoría AppSec completa y remediación.
   - **Prioridad:** P0 · **Dependencias:** T-049,T-047 · **Agente:** @redteam-auditor
   - **Archivos:** `.factory/SECURITY_AUDIT.md`, código afectado
   - **Descripción:** OWASP Top 10 + LLM Top 10, dependencias, secretos, headers, permisos.
   - **Criterios:** 0 CRITICAL / 0 HIGH; hallazgos MEDIUM documentados o corregidos.
   - **Verificación:** `grep -E "CRITICAL|HIGH" .factory/SECURITY_AUDIT.md` y `make audit`
-  - **Resultado:**
+  - **Resultado:** pip-audit 0; npm audit 0 high/critical; 4 low aceptadas; veredicto APPROVED.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 11: BACKUP, OPERACIONES Y DOCUMENTACIÓN
 
-- [ ] **T-051** Servicio de backup/restore consistente y verificado.
+- [x] **T-051** Servicio de backup/restore consistente y verificado.
   - **Prioridad:** P0 · **Dependencias:** T-008,T-009 · **Agente:** @builder
   - **Archivos:** `backend/app/backup/service.py`, `app/api/routes/maintenance.py`
   - **Descripción:** SQLite Backup API, snapshot Qdrant/assets, manifiesto SHA-256, restore aislado.
   - **Criterios:** backup verificable; restore en directorio nuevo reproduce datos.
   - **Verificación:** `uv run pytest tests/integration/test_backup.py -q`
-  - **Resultado:**
+  - **Resultado:** Backup consistente, manifiesto SHA-256, verificación y restore aislado verificado.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-052** Scripts operativos: doctor, backup, restore, update, uninstall.
+- [x] **T-052** Scripts operativos: doctor, backup, restore, update, uninstall.
   - **Prioridad:** P0 · **Dependencias:** T-051,T-007 · **Agente:** @builder
   - **Archivos:** `scripts/{doctor,backup,restore,update,uninstall}.sh`
   - **Descripción:** diagnóstico JSON, backups fechados, restore aislado, actualización segura.
   - **Criterios:** códigos de salida correctos; sin tocar datos activos en restore.
   - **Verificación:** `bash scripts/doctor.sh --json`
-  - **Resultado:**
+  - **Resultado:** doctor/backup/restore/update/uninstall + start/stop/status implementados y probados.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-053** Documentación: README, instalación, API, seguridad, usuario, operaciones, troubleshooting.
+- [x] **T-053** Documentación: README, instalación, API, seguridad, usuario, operaciones, troubleshooting.
   - **Prioridad:** P1 · **Dependencias:** T-046 · **Agente:** @builder
   - **Archivos:** `README.md`, `docs/*.md`
   - **Descripción:** comandos exactos, env vars, flujos, limitaciones y activación de Ollama.
   - **Criterios:** reproducible desde entorno limpio; sin datos inventados.
   - **Verificación:** `test -f README.md && ls docs`
-  - **Resultado:**
+  - **Resultado:** README profesional + 7 guías en docs/ + capturas reales.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
 
 ## PHASE 12: VALIDACIÓN FINAL
 
-- [ ] **T-054** Suite completa backend + cobertura + lint + mypy.
+- [x] **T-054** Suite completa backend + cobertura + lint + mypy.
   - **Prioridad:** P0 · **Dependencias:** T-049 · **Agente:** @qa-verifier
   - **Archivos:** `backend/tests/**`, `pyproject.toml`
   - **Descripción:** ejecutar todo, corregir fallos, medir cobertura real.
   - **Criterios:** 0 fallos; lint/mypy limpios; cobertura ≥65%.
   - **Verificación:** `cd backend && uv run ruff check . && uv run mypy app && uv run pytest -q --cov=app`
-  - **Resultado:**
+  - **Resultado:** 182 tests PASS; ruff/mypy limpios; cobertura 82%.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-055** E2E de los 6 formatos, RAG con citas, grafo, backup/restore y VLM off.
+- [x] **T-055** E2E de los 6 formatos, RAG con citas, grafo, backup/restore y VLM off.
   - **Prioridad:** P0 · **Dependencias:** T-054 · **Agente:** @qa-verifier
   - **Archivos:** `backend/tests/e2e/*`
   - **Descripción:** validación funcional integral contra almacenamiento temporal real.
   - **Criterios:** todos los flujos obligatorios pasan.
   - **Verificación:** `cd backend && uv run pytest tests/e2e -q`
-  - **Resultado:**
+  - **Resultado:** E2E de 6 formatos, OCR, RAG con citas, grafo y backup/restore PASS.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-056** Pruebas de rendimiento y memoria con umbrales.
+- [x] **T-056** Pruebas de rendimiento y memoria con umbrales.
   - **Prioridad:** P1 · **Dependencias:** T-054 · **Agente:** @qa-verifier
   - **Archivos:** `backend/tests/performance/*`
   - **Descripción:** medir ingesta, BM25, vector, RRF, health, memoria.
   - **Criterios:** dentro de límites duros; resultados anexados.
   - **Verificación:** `cd backend && uv run pytest tests/performance -q -m perf`
-  - **Resultado:**
+  - **Resultado:** Perf: ingest 0.42 s; BM25 p95 1.5 ms; RAG p95 15 ms; memoria bajo umbral.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-057** Arranque limpio end-to-end (backend+frontend) y verificación de API real.
+- [x] **T-057** Arranque limpio end-to-end (backend+frontend) y verificación de API real.
   - **Prioridad:** P0 · **Dependencias:** T-055,T-047 · **Agente:** @qa-verifier
   - **Archivos:** `scripts/start.sh`, logs
   - **Descripción:** arrancar, comprobar health, subir fixture, consultar, apagar.
   - **Criterios:** flujo completo sin errores en logs.
   - **Verificación:** `./scripts/start.sh && curl -sf http://127.0.0.1:8000/api/v1/system/health && ./scripts/stop.sh`
-  - **Resultado:**
+  - **Resultado:** start/status/stop con frontend compilado, health, OpenAPI y raíz HTML verificados.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-058** Actualización de contratos, auditoría final y Definition of Done.
+- [x] **T-058** Actualización de contratos, auditoría final y Definition of Done.
   - **Prioridad:** P0 · **Dependencias:** T-050,T-057 · **Agente:** @architect
   - **Archivos:** `.factory/*`, `SPEC.md` ACs
   - **Descripción:** marcar ACs con evidencia; actualizar riesgos, auditoría y decisiones.
   - **Criterios:** cada AC con test/comando real; sin afirmaciones sin evidencia.
   - **Verificación:** revisión cruzada AC ↔ test ejecutado
-  - **Resultado:**
+  - **Resultado:** AC-01..AC-43 marcados con evidencia; contratos y auditoría actualizados.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-059** Informe final de la Software Factory.
+- [x] **T-059** Informe final de la Software Factory.
   - **Prioridad:** P0 · **Dependencias:** T-058 · **Agente:** @architect
   - **Archivos:** `.factory/FINAL_REPORT.md`
   - **Descripción:** 16 secciones exigidas con comandos y resultados reales, limitaciones y operación.
   - **Criterios:** sin métricas inventadas; limitaciones explícitas.
   - **Verificación:** `test -f .factory/FINAL_REPORT.md && wc -l .factory/FINAL_REPORT.md`
-  - **Resultado:**
+  - **Resultado:** `.factory/FINAL_REPORT.md` con 18 secciones, comandos reales, cobertura 82%, auditoría 0 high/critical y limitaciones declaradas.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [ ] **T-060** README profesional y publicación en GitHub.

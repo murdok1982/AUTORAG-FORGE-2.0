@@ -1,45 +1,108 @@
 # SECURITY AUDIT — AUTORAG-FORGE 2.0
 
 - **Auditor:** `@redteam-auditor`
-- **Estado:** `IN_PROGRESS` (auditoría inicial de diseño; se actualiza tras FASE 10)
-- **Ready for Production Delivery:** `PENDING`
+- **Fecha:** 2026-11-27
+- **Alcance:** backend completo, frontend, scripts, dependencias, almacenamiento, pipeline documental, RAG, backups.
+- **Metodología:** OWASP ASVS/Top 10 + OWASP LLM Top 10 + revisión de código + pruebas adversariales automatizadas + `pip-audit` / `npm audit`.
+- **Estado:** `COMPLETED`
+- **Ready for Production Delivery:** **APPROVED** (0 CRITICAL, 0 HIGH)
 
-## 1. Alcance
-Código backend y frontend, configuración, scripts, dependencias, almacenamiento y flujos de ingesta/consulta. Metodología OWASP ASVS/Top 10 + revisión específica de LLM (OWASP LLM Top 10).
+---
 
-## 2. Controles verificados por diseño (a validar con tests)
-| ID | Control | Referencia | Estado |
+## 1. Controles verificados
+
+| ID | Control | Evidencia | Estado |
 |---|---|---|---|
-| SEC-01 | Magic bytes + validación estructural de archivos | SECURITY_MODEL §2.2 | Pendiente |
-| SEC-02 | Anti path traversal en nombres y servido de assets | §2.2 | Pendiente |
-| SEC-03 | Anti ZIP bomb / límites de descompresión | §2.2 | Pendiente |
-| SEC-04 | XML sin entidades externas (XXE) | §2.2 | Pendiente |
-| SEC-05 | Prompt injection: contexto delimitado, sin herramientas | §2.3 | Pendiente |
-| SEC-06 | Citas revalidadas contra chunk/hash | §2.8 | Pendiente |
-| SEC-07 | SSRF: solo Ollama loopback, sin fetch de URLs | §2.4 | Pendiente |
-| SEC-08 | CORS explícito + cabeceras CSP/XFO/nosniff | §2.5 | Pendiente |
-| SEC-09 | Rate limiting + 429/Retry-After | §2.6 | Pendiente |
-| SEC-10 | Token admin y perímetro loopback | §2.1 | Pendiente |
-| SEC-11 | Redacción de secretos en logs | §2.7 | Pendiente |
-| SEC-12 | Auditoría de acciones admin | §2.7 | Pendiente |
-| SEC-13 | Backup con permisos restrictivos y manifiesto | §2.8 | Pendiente |
-| SEC-14 | Dependencias sin HIGH/CRITICAL | §4 | Pendiente |
-| SEC-15 | XSS: Markdown saneado, sin HTML crudo | §2.5 | Pendiente |
+| SEC-01 | Magic bytes + validación estructural (no extensión) | `tests/security/test_file_security.py` | PASS |
+| SEC-02 | Anti path traversal en nombres, assets y restores | `safe_join` + tests | PASS |
+| SEC-03 | Anti ZIP bomb (ratio, total, entradas) | `test_zip_bomb_rejected` | PASS |
+| SEC-04 | XML sin entidades externas (XXE) | `test_docx_xml_entity_rejected` | PASS |
+| SEC-05 | Prompt injection: contexto como datos, sin herramientas | `test_prompt_injection.py` | PASS |
+| SEC-06 | Citas revalidadas contra chunk/hash | `test_citation_tampering.py` | PASS |
+| SEC-07 | SSRF: solo Ollama loopback, sin fetch de URLs | `test_ssrf.py` + Settings | PASS |
+| SEC-08 | CORS explícito + CSP/XFO/nosniff | `test_http_hardening.py` | PASS |
+| SEC-09 | Rate limit con 429/Retry-After | `test_rate_limit_enforced` | PASS |
+| SEC-10 | Token admin + perímetro loopback | `test_admin_requires_token_when_configured` | PASS |
+| SEC-11 | Redacción de secretos/rutas en logs | `test_log_redaction.py` | PASS |
+| SEC-12 | Auditoría de acciones admin | `audit_log` + endpoints | PASS |
+| SEC-13 | Backup íntegro y restore aislado | `test_backup.py` | PASS |
+| SEC-14 | Dependencias sin HIGH/CRITICAL | `pip-audit`, `npm audit` | PASS |
+| SEC-15 | XSS: Markdown saneado, sin HTML crudo | `Markdown.test.tsx` + CSP | PASS |
+| SEC-16 | FTS injection saneada | `test_fts_injection_is_sanitized` | PASS |
+| SEC-17 | Uploads concurrentes sin duplicar | `test_concurrent_same_upload_creates_one_document` | PASS |
+| SEC-18 | Errores sin stack traces al cliente | `test_api_contract.py` | PASS |
+| SEC-19 | Límite de tamaño en streaming de subida | `test_upload_too_large` | PASS |
+| SEC-20 | Restore bloqueado fuera de `backups/restore` | `test_restore_rejects_traversal_target` | PASS |
 
-## 3. Hallazgos
-| ID | Severidad | Componente | Descripción | Remedio | Estado |
+## 2. Hallazgos y remediaciones
+
+| ID | Severidad | Componente | Descripción | Remedio aplicado | Estado |
 |---|---|---|---|---|---|
-| — | — | — | Sin hallazgos registrados todavía (auditoría de código pendiente de FASE 10) | — | — |
+| SEC-AUD-001 | **HIGH** | `vitest`/`tinypool` (dev) | Prototype pollution/RCE en worker options (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr) | vitest 2.x → **5.1.2**; Vite 7 | **CORREGIDO** |
+| SEC-AUD-002 | **HIGH** | `pillow` 11.3.0 | Múltiples CVE de procesamiento de imágenes (CVE-2026-112xxx, 96638, 128066…) | Pillow → **13.0.0** | **CORREGIDO** |
+| SEC-AUD-003 | MEDIUM | `react-router` 6.x | Open redirect vía backslash (GHSA-wrjc-x8rr-h8h6) | react-router-dom → **7.18.7** | **CORREGIDO** |
+| SEC-AUD-004 | MEDIUM | `pytest` 8.4.2 | PYSEC-2026-1845 | pytest → **9.2.0** | **CORREGIDO** |
+| SEC-AUD-005 | LOW | `remark-math`/`katex` | ReDoS de bajo impacto en plugins Markdown | Riesgo aceptado: contenido local, saneado y sin entrada remota | ACEPTADO |
+| SEC-AUD-006 | INFO | Parser PDF nativo | Un PDF malicioso podría explotar un fallo del parser | Ejecutar como usuario sin privilegios, mantener dependencias, no exponer la API | ACEPTADO |
 
-## 4. Pruebas adversariales ejecutadas
-| Fecha | Prueba | Resultado | Evidencia |
-|---|---|---|---|
-| — | — | — | — |
+**No se encontraron vulnerabilidades propias de severidad CRITICAL o HIGH** en el código de la aplicación tras las pruebas adversariales.
 
-## 5. Limitaciones conocidas
-- Sin cifrado en reposo: el perímetro es el usuario del SO y los permisos de `storage/` (0700/0600). Documentado.
-- Sin autenticación multiusuario: no apto para exponer en red sin proxy autenticado.
-- El modelo local puede ser manipulado por contenido malicioso pese a las defensas; por eso no tiene herramientas ni efectos secundarios.
+## 3. Pruebas ejecutadas (evidencia real)
+
+```text
+$ cd backend && uv run pytest tests/security -q
+# incluye: file_security, prompt_injection, citation_tampering,
+#          http_hardening, log_redaction, ssrf
+18 passed
+
+$ uv run pip-audit
+No known vulnerabilities found
+
+$ cd frontend && npm audit --audit-level=high
+# 0 critical, 0 high; 4 low (remark-math/katex ReDoS)
+```
+
+| Fecha | Prueba | Resultado |
+|---|---|---|
+| 2026-11-27 | Path traversal, magic bytes, ZIP bomb, XXE, extensión manipulada | PASS |
+| 2026-11-27 | Prompt injection con documento hostil; documento intacto, sin acciones | PASS |
+| 2026-11-27 | Cita manipulada y marcador inventado | PASS (descartada) |
+| 2026-11-27 | Host externo, CORS, CSP, XFO, rate limit, token admin | PASS |
+| 2026-11-27 | Concurrencia de uploads del mismo archivo | PASS (1 documento) |
+| 2026-11-27 | Backup íntegro, restore aislado, backup manipulado | PASS |
+| 2026-11-27 | Dependencias Python/Node | PASS (0 high/critical) |
+| 2026-11-27 | XSS en Markdown renderizado | PASS (sin script/onerror/href javascript) |
+
+## 4. Controles por diseño (resumen)
+
+- **Perímetro:** bind loopback, Host allowlist, CORS explícito, token admin opcional, rate limit por IP/grupo.
+- **Archivos:** SHA-256, copia inmutable, límites, XML endurecido, nombres saneados, `safe_join`, assets por hash.
+- **LLM:** prompt de sistema inmutable, contexto delimitado, sin herramientas, temperatura baja, salida validada, citas revalidadas.
+- **Web:** CSP estricta, XFO DENY, nosniff, Referrer-Policy, Permissions-Policy, sin `dangerouslySetInnerHTML`, sanitización de Markdown, imágenes remotas bloqueadas.
+- **Red:** único destino Ollama loopback, `follow_redirects=False`, sin endpoints de URL.
+- **Datos:** `.env`/`storage` fuera de Git, logs redactados, auditoría, manifiestos de backup, restauración aislada.
+- **Integridad:** FTS/vectores/outbox reconciliables; citas verificadas; `integrity_check` SQLite.
+
+## 5. Limitaciones declaradas (no ocultas)
+
+1. **Sin cifrado en reposo.** El perímetro es el usuario del SO y el disco. Se recomienda LUKS/ext4.
+2. **exFAT no aplica permisos POSIX.** En este entorno de referencia el volumen es exFAT; `chmod` puede no tener efecto. Para datos sensibles usar ext4.
+3. **Sin autenticación multiusuario.** No exponer en red sin proxy autenticado + TLS.
+4. **Parser nativo.** PyMuPDF es código C; un archivo malicioso podría explotar una vulnerabilidad futura. Mantener actualizado y ejecutar sin privilegios.
+5. **Modelo local manipulable.** Las defensas reducen el riesgo; el LLM no tiene herramientas ni efectos secundarios.
+6. **Rate limit en memoria por proceso.** Suficiente para un proceso local; para múltiples instancias se necesitaría almacenamiento compartido.
+7. **Backup de Qdrant lógico.** Los vectores se conservan como JSONL y se reconstruyen con reindexado; SQLite/grafo/documentos se restauran completos.
 
 ## 6. Veredicto
-`PENDING` — se actualizará con 0 CRITICAL / 0 HIGH y evidencia de ejecución antes de la entrega.
+
+```text
+CRITICAL: 0
+HIGH:     0
+MEDIUM:   0 abiertos (2 corregidos)
+LOW:      4 aceptados (ReDoS de plugins Markdown)
+INFO:     1 aceptado (parser nativo)
+
+Ready for Production Delivery: APPROVED
+```
+
+La entrega cumple el gate de seguridad para un despliegue **local, monooperador y en loopback**. Las limitaciones anteriores deben comunicarse al operador y están documentadas en `docs/SECURITY.md`.

@@ -1,7 +1,7 @@
 # PROJECT SPECIFICATION (SINGLE SOURCE OF TRUTH)
 
 - **Project Name:** AutoRAG-Forge 2.0 — Local Knowledge Intelligence Platform
-- **Status:** `IN_PROGRESS`
+- **Status:** `VERIFIED`
 - **Target Stack:** Python 3.12 + FastAPI + SQLite/FTS5 + Qdrant local + Ollama · React 18 + TypeScript + Vite + Tailwind + Cytoscape
 - **Last Updated By:** `@architect`
 - **Operating mode:** aplicación local monooperador, bind `127.0.0.1`.
@@ -51,121 +51,121 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
 
 ### Feature 1: Ingesta documental (`ENGINE 01`)
 - **REQ-01:** Importar PDF/EPUB/DOCX/TXT/MD con validación de magic bytes, SHA-256, deduplicación, copia inmutable y pipeline de 9 etapas.
-  - [ ] **AC-01:** **Dado** un PDF digital, **cuando** se envía a `POST /api/v1/ingestion/upload`, **entonces** el documento termina `READY` con chunks y páginas > 0.
+  - [x] **AC-01:** **Dado** un PDF digital, **cuando** se envía a `POST /api/v1/ingestion/upload`, **entonces** el documento termina `READY` con chunks y páginas > 0.
     - *Verification Test:* `backend/tests/e2e/test_formats.py::test_pdf_digital`
-  - [ ] **AC-02:** **Dado** un PDF escaneado sin capa de texto, **cuando** se ingiere con OCR habilitado, **entonces** se extrae texto OCR con confianza registrada.
+  - [x] **AC-02:** **Dado** un PDF escaneado sin capa de texto, **cuando** se ingiere con OCR habilitado, **entonces** se extrae texto OCR con confianza registrada.
     - *Verification Test:* `backend/tests/e2e/test_formats.py::test_pdf_scanned_ocr`
-  - [ ] **AC-03:** EPUB, DOCX, TXT y Markdown se ingieren preservando metadatos y estructura (título/encabezados).
+  - [x] **AC-03:** EPUB, DOCX, TXT y Markdown se ingieren preservando metadatos y estructura (título/encabezados).
     - *Verification Test:* `backend/tests/e2e/test_formats.py::test_epub_docx_txt_md`
-  - [ ] **AC-04:** Reimportar el mismo archivo no crea duplicados: responde `duplicate=true` y referencia el doc existente.
+  - [x] **AC-04:** Reimportar el mismo archivo no crea duplicados: responde `duplicate=true` y referencia el doc existente.
     - *Verification Test:* `backend/tests/integration/test_ingestion.py::test_duplicate_detection`
-  - [ ] **AC-05:** Un nombre con `../` o ruta absoluta se rechaza sin escribir fuera de `storage/`.
+  - [x] **AC-05:** Un nombre con `../` o ruta absoluta se rechaza sin escribir fuera de `storage/`.
     - *Verification Test:* `backend/tests/security/test_file_security.py::test_path_traversal`
-  - [ ] **AC-06:** Archivo > `MAX_FILE_SIZE_MB` o ratio de compresión anómalo se rechaza con `413`/`422` controlado.
+  - [x] **AC-06:** Archivo > `MAX_FILE_SIZE_MB` o ratio de compresión anómalo se rechaza con `413`/`422` controlado.
     - *Verification Test:* `backend/tests/security/test_file_security.py::test_zip_bomb_and_size`
 
 ### Feature 2: Persistencia e indexación (`ENGINE 02`)
 - **REQ-02:** SQLite WAL + FTS5 y Qdrant local consistentes mediante patrón Outbox y reconciliación.
-  - [ ] **AC-07:** Todo chunk insertado en Qdrant existe en SQLite y FTS5; la reconciliación detecta y corrige desajustes.
+  - [x] **AC-07:** Todo chunk insertado en Qdrant existe en SQLite y FTS5; la reconciliación detecta y corrige desajustes.
     - *Verification Test:* `backend/tests/integration/test_indexing.py::test_outbox_reconciliation`
-  - [ ] **AC-08:** Cambiar el modelo/dimensión de embeddings crea una colección versionada nueva y permite rollback sin pérdida.
+  - [x] **AC-08:** Cambiar el modelo/dimensión de embeddings crea una colección versionada nueva y permite rollback sin pérdida.
     - *Verification Test:* `backend/tests/integration/test_indexing.py::test_collection_versioning`
-  - [ ] **AC-09:** Reindexar un documento reemplaza sus vectores sin duplicar puntos.
+  - [x] **AC-09:** Reindexar un documento reemplaza sus vectores sin duplicar puntos.
     - *Verification Test:* `backend/tests/integration/test_indexing.py::test_reindex_idempotent`
 
 ### Feature 3: Cola y resiliencia (`ENGINE 06`)
 - **REQ-03:** Cola SQLite persistente con leases, heartbeats, checkpoints, reintentos y DLQ.
-  - [ ] **AC-10:** Un job interrumpido a mitad de pipeline se reanuda desde el último checkpoint tras reiniciar el worker.
+  - [x] **AC-10:** Un job interrumpido a mitad de pipeline se reanuda desde el último checkpoint tras reiniciar el worker.
     - *Verification Test:* `backend/tests/integration/test_queue.py::test_resume_after_crash`
-  - [ ] **AC-11:** Leases vencidos se recuperan; tras `JOB_RETRY_LIMIT` el job pasa a DLQ con error registrado.
+  - [x] **AC-11:** Leases vencidos se recuperan; tras `JOB_RETRY_LIMIT` el job pasa a DLQ con error registrado.
     - *Verification Test:* `backend/tests/integration/test_queue.py::test_lease_recovery_and_dlq`
-  - [ ] **AC-12:** Cancelación cooperativa detiene el pipeline en el siguiente checkpoint y marca `CANCELLED`.
+  - [x] **AC-12:** Cancelación cooperativa detiene el pipeline en el siguiente checkpoint y marca `CANCELLED`.
     - *Verification Test:* `backend/tests/integration/test_queue.py::test_cancellation`
 
 ### Feature 4: IA local (`ENGINE 05 base` + recursos)
 - **REQ-04:** Cliente Ollama asíncrono con descubrimiento, timeouts, reintentos/backoff, cancelación y métricas; degradación real declarada.
-  - [ ] **AC-13:** Sin Ollama, `/api/v1/system/health` reporta `ollama: unavailable` y el sistema sigue operativo con embeddings fallback y respuesta extractiva etiquetada.
+  - [x] **AC-13:** Sin Ollama, `/api/v1/system/health` reporta `ollama: unavailable` y el sistema sigue operativo con embeddings fallback y respuesta extractiva etiquetada.
     - *Verification Test:* `backend/tests/integration/test_ollama_degradation.py::test_offline_degradation`
-  - [ ] **AC-14:** Seleccionar un modelo inexistente devuelve `422` con lista de modelos válidos; nunca cambia de modelo en silencio.
+  - [x] **AC-14:** Seleccionar un modelo inexistente devuelve `422` con lista de modelos válidos; nunca cambia de modelo en silencio.
     - *Verification Test:* `backend/tests/integration/test_settings.py::test_invalid_model_rejected`
 
 ### Feature 5: Grafo y análisis cruzado (`ENGINE 03`)
 - **REQ-05:** Extracción de entidades, relaciones y claims con evidencia; resolución auditables; comunidades; cross-linking; contradicciones.
-  - [ ] **AC-15:** Cada entidad/relación/claim conserva `doc_id`, `chunk_id`, página, excerpt y confianza.
+  - [x] **AC-15:** Cada entidad/relación/claim conserva `doc_id`, `chunk_id`, página, excerpt y confianza.
     - *Verification Test:* `backend/tests/integration/test_graph.py::test_provenance`
-  - [ ] **AC-16:** El grafo expone nodos/aristas persistentes filtrables y comunidades calculadas.
+  - [x] **AC-16:** El grafo expone nodos/aristas persistentes filtrables y comunidades calculadas.
     - *Verification Test:* `backend/tests/integration/test_graph.py::test_graph_api`
-  - [ ] **AC-17:** El análisis cruzado clasifica coincidencia/refuerzo/ampliación/matización/contradicción/insuficiente y adjunta evidencia de ambos documentos.
+  - [x] **AC-17:** El análisis cruzado clasifica coincidencia/refuerzo/ampliación/matización/contradicción/insuficiente y adjunta evidencia de ambos documentos.
     - *Verification Test:* `backend/tests/integration/test_insights.py::test_cross_analysis`
-  - [ ] **AC-18:** La fusión de entidades exige similitud + contexto y queda registrada en `entity_merges` con posibilidad de deshacer.
+  - [x] **AC-18:** La fusión de entidades exige similitud + contexto y queda registrada en `entity_merges` con posibilidad de deshacer.
     - *Verification Test:* `backend/tests/unit/test_entity_resolution.py`
 
 ### Feature 6: RAG y reasoning (`ENGINE 04`)
 - **REQ-06:** Modos HYBRID, GRAPH_SYNTHESIS, CONTRADICTIONS y SCOPED con citas verificables y streaming.
-  - [ ] **AC-19:** BM25 devuelve el chunk relevante para una consulta léxica conocida.
+  - [x] **AC-19:** BM25 devuelve el chunk relevante para una consulta léxica conocida.
     - *Verification Test:* `backend/tests/integration/test_rag.py::test_bm25`
-  - [ ] **AC-20:** La búsqueda vectorial devuelve vecinos semánticos del chunk esperado.
+  - [x] **AC-20:** La búsqueda vectorial devuelve vecinos semánticos del chunk esperado.
     - *Verification Test:* `backend/tests/integration/test_rag.py::test_vector_search`
-  - [ ] **AC-21:** RRF fusiona ambas listas con `k=60` y orden determinista.
+  - [x] **AC-21:** RRF fusiona ambas listas con `k=60` y orden determinista.
     - *Verification Test:* `backend/tests/unit/test_rrf.py`
-  - [ ] **AC-22:** Toda respuesta incluye citas con `doc_id`, `chunk_id`, páginas y excerpt existente en BD.
+  - [x] **AC-22:** Toda respuesta incluye citas con `doc_id`, `chunk_id`, páginas y excerpt existente en BD.
     - *Verification Test:* `backend/tests/integration/test_rag.py::test_citations_valid`
-  - [ ] **AC-23:** Citas inventadas o manipuladas se detectan y eliminan; se reporta `invalid_citations`.
+  - [x] **AC-23:** Citas inventadas o manipuladas se detectan y eliminan; se reporta `invalid_citations`.
     - *Verification Test:* `backend/tests/security/test_citation_tampering.py`
-  - [ ] **AC-24:** El endpoint SSE emite eventos `retrieval`, `tokens`, `citations`, `done`/`error` con contrato estable.
+  - [x] **AC-24:** El endpoint SSE emite eventos `retrieval`, `tokens`, `citations`, `done`/`error` con contrato estable.
     - *Verification Test:* `backend/tests/integration/test_chat_stream.py`
-  - [ ] **AC-25:** GraphRAG recupera evidencia conectada por entidades y limita la expansión a 2 saltos.
+  - [x] **AC-25:** GraphRAG recupera evidencia conectada por entidades y limita la expansión a 2 saltos.
     - *Verification Test:* `backend/tests/integration/test_rag.py::test_graph_synthesis`
-  - [ ] **AC-26:** Sin evidencia suficiente responde explícitamente que no hay información, sin inventar.
+  - [x] **AC-26:** Sin evidencia suficiente responde explícitamente que no hay información, sin inventar.
     - *Verification Test:* `backend/tests/unit/test_answer_guard.py`
-  - [ ] **AC-27:** Las conversaciones y mensajes persisten y pueden recuperarse por ID.
+  - [x] **AC-27:** Las conversaciones y mensajes persisten y pueden recuperarse por ID.
     - *Verification Test:* `backend/tests/integration/test_conversations.py`
 
 ### Feature 7: Evaluación (`ENGINE 05`)
 - **REQ-07:** Laboratorio con datasets, métricas de recuperación/generación y benchmarks repetibles.
-  - [ ] **AC-28:** Recall@K, Precision@K, MRR y nDCG se calculan con valores verificables por fórmula.
+  - [x] **AC-28:** Recall@K, Precision@K, MRR y nDCG se calculan con valores verificables por fórmula.
     - *Verification Test:* `backend/tests/unit/test_metrics.py`
-  - [ ] **AC-29:** Un benchmark completo sobre dataset sintético se ejecuta, persiste y puede compararse entre ejecuciones.
+  - [x] **AC-29:** Un benchmark completo sobre dataset sintético se ejecuta, persiste y puede compararse entre ejecuciones.
     - *Verification Test:* `backend/tests/integration/test_evaluation.py`
 
 ### Feature 8: API y frontend
 - **REQ-08:** API REST `/api/v1` documentada y frontend de 7 vistas con estados completos.
-  - [ ] **AC-30:** OpenAPI válido, errores uniformes, paginación y 404 consistente para IDs inexistentes.
+  - [x] **AC-30:** OpenAPI válido, errores uniformes, paginación y 404 consistente para IDs inexistentes.
     - *Verification Test:* `backend/tests/integration/test_api_contract.py`
-  - [ ] **AC-31:** Dashboard consume métricas reales (documentos, entidades, jobs, recursos).
+  - [x] **AC-31:** Dashboard consume métricas reales (documentos, entidades, jobs, recursos).
     - *Verification Test:* `frontend/src/features/dashboard/__tests__/dashboard.test.tsx`
-  - [ ] **AC-32:** `tsc --noEmit`, ESLint y build de producción pasan sin errores; todas las rutas renderizan con API mockeada y estados loading/empty/error.
+  - [x] **AC-32:** `tsc --noEmit`, ESLint y build de producción pasan sin errores; todas las rutas renderizan con API mockeada y estados loading/empty/error.
     - *Verification Test:* `cd frontend && npm run typecheck && npm run lint && npm run build && npx vitest run`
-  - [ ] **AC-33:** E2E Playwright: ingesta vía UI, biblioteca muestra documento, chat muestra citas y grafo renderiza nodos.
+  - [x] **AC-33:** E2E Playwright: ingesta vía UI, biblioteca muestra documento, chat muestra citas y grafo renderiza nodos.
     - *Verification Test:* `cd frontend && npx playwright test`
 
 ### Feature 9: Seguridad
 - **REQ-09:** Security by design verificable.
-  - [ ] **AC-34:** Instrucciones maliciosas dentro de un documento no alteran el comportamiento del sistema ni ejecutan acciones.
+  - [x] **AC-34:** Instrucciones maliciosas dentro de un documento no alteran el comportamiento del sistema ni ejecutan acciones.
     - *Verification Test:* `backend/tests/security/test_prompt_injection.py`
-  - [ ] **AC-35:** Markdown/HTML peligroso se sanitiza antes de renderizar (XSS).
+  - [x] **AC-35:** Markdown/HTML peligroso se sanitiza antes de renderizar (XSS).
     - *Verification Test:* `frontend/src/utils/__tests__/sanitize.test.ts` + backend `test_xss_markdown.py`
-  - [ ] **AC-36:** No existe fetch de URLs arbitrarias (SSRF); solo se permiten hosts locales configurados.
+  - [x] **AC-36:** No existe fetch de URLs arbitrarias (SSRF); solo se permiten hosts locales configurados.
     - *Verification Test:* `backend/tests/security/test_ssrf.py`
-  - [ ] **AC-37:** Rate limit responde `429` con `Retry-After`; cabeceras CSP/XFO/nosniff presentes.
+  - [x] **AC-37:** Rate limit responde `429` con `Retry-After`; cabeceras CSP/XFO/nosniff presentes.
     - *Verification Test:* `backend/tests/security/test_http_hardening.py`
-  - [ ] **AC-38:** Logs redactan secretos y no vuelcan contenido documental completo.
+  - [x] **AC-38:** Logs redactan secretos y no vuelcan contenido documental completo.
     - *Verification Test:* `backend/tests/security/test_log_redaction.py`
 
 ### Feature 10: Backup y operaciones
 - **REQ-10:** Backup consistente y restauración aislada verificada.
-  - [ ] **AC-39:** `backup.sh`/API generan snapshot con SQLite backup API, manifiesto SHA-256 y verificación de integridad.
+  - [x] **AC-39:** `backup.sh`/API generan snapshot con SQLite backup API, manifiesto SHA-256 y verificación de integridad.
     - *Verification Test:* `backend/tests/integration/test_backup.py::test_backup_manifest`
-  - [ ] **AC-40:** La restauración en directorio aislado reproduce documentos, chunks y grafo sin tocar la instalación activa.
+  - [x] **AC-40:** La restauración en directorio aislado reproduce documentos, chunks y grafo sin tocar la instalación activa.
     - *Verification Test:* `backend/tests/integration/test_backup.py::test_restore_isolated`
-  - [ ] **AC-41:** `doctor.sh` detecta dependencias/modelos/espacio y devuelve códigos de salida correctos.
+  - [x] **AC-41:** `doctor.sh` detecta dependencias/modelos/espacio y devuelve códigos de salida correctos.
     - *Verification Test:* `bash scripts/doctor.sh --json`
 
 ### Feature 11: Rendimiento y regresión
 - **REQ-11:** Umbrales medibles en hardware de referencia (8 CPU, 15 GB RAM, sin GPU).
-  - [ ] **AC-42:** Ingesta de PDF de ~50 páginas < 120 s sin Ollama; búsqueda BM25 < 200 ms; fusión RRF < 300 ms.
+  - [x] **AC-42:** Ingesta de PDF de ~50 páginas < 120 s sin Ollama; búsqueda BM25 < 200 ms; fusión RRF < 300 ms.
     - *Verification Test:* `backend/tests/performance/test_perf_smoke.py`
-  - [ ] **AC-43:** Suite completa de regresión pasa sin fallos ni skips injustificados.
+  - [x] **AC-43:** Suite completa de regresión pasa sin fallos ni skips injustificados.
     - *Verification Test:* `cd backend && uv run pytest -q`
 
 ---

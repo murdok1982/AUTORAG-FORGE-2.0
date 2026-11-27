@@ -17,3 +17,41 @@ Registro cronológico append-only. Formato: fecha · tarea · agente · archivos
 - **Resultado:** contratos SDD iniciales completos; backlog atómico listo.
 
 ---
+
+## 2026-11-27 · FASE 1-2 · @builder / @qa-verifier
+- **Tareas:** T-002..T-011.
+- **Implementación:** Settings Pydantic, logging JSON con redacción, SQLite WAL/FTS5 + migraciones 001/002, FastAPI con CSP/CORS/rate limit/Host/token admin, Qdrant local con UUIDv5 determinista y colecciones versionadas, embeddings Ollama + hash, outbox y reconciliación.
+- **Pruebas:** `tests/unit/test_config.py`, `test_migrations.py`, `test_embeddings.py`, `tests/integration/test_indexing.py`, `tests/security/test_http_hardening.py`.
+- **Salida real:** WAL/FK/FTS5 OK; `integrity_check=ok`; BM25/FTS sincronizados; colecciones aisladas; outbox reintentable; cabeceras y 429 verificados.
+- **Errores corregidos:** dict.get con default evaluado (`TEXT_MIME[fmt]`), shadowing de `list` en mypy, tipos de middleware, IDs Qdrant no UUID.
+
+## 2026-11-27 · FASE 3-4 · @builder / @qa-verifier
+- **Tareas:** T-012..T-021.
+- **Implementación:** validación magic bytes/ratio/XML, parsers PDF/EPUB/DOCX/TXT/MD, RapidOCR, assets SHA-256, chunking semántico, pipeline de 9 etapas, cola con leases/heartbeats/DLQ, watcher de inbox.
+- **Pruebas:** `tests/e2e/test_formats.py` (6 formatos + OCR), `tests/security/test_file_security.py`, `test_chunking.py`, `test_parsers.py`, `test_queue.py`.
+- **Salida real:** 6 formatos `READY`; OCR 1 página en ~4.7 s; reanudación sin repetir parsing; cancelación cooperativa; DLQ tras límite.
+- **Errores corregidos:** capítulos duplicados por `level=0`, regex de entidades con saltos de línea, `IndexError` en candidatos vacíos, WAL lateral en backups.
+
+## 2026-11-27 · FASE 5-7 · @builder / @qa-verifier
+- **Tareas:** T-022..T-036.
+- **Implementación:** cliente Ollama async con streaming, resource manager, reranker, extractor LLM/heurístico, resolución reversible, comunidades, crosslinks, análisis cruzado, resúmenes/glosario/topics, RRF, GraphRAG, citas, SSE.
+- **Pruebas:** `test_rag.py`, `test_chat_stream.py`, `test_citation_tampering.py`, `test_insights.py`, `test_graph.py`, `test_entity_resolution.py`, `test_crosslink.py`, `test_master_index.py`.
+- **Salida real:** respuestas con citas válidas; cita manipulada descartada; contradicción detectada con evidencia A/B; grafo y comunidades persistentes; SSE con retrieval/tokens/citations/done.
+- **Errores corregidos:** orden de mensajes por `rowid` (timestamps con precisión de segundo), scope vacío que evadía el filtro, `_score` no asignado a chunks, consistentencia de prompts/citas.
+
+## 2026-11-27 · FASE 8-9 · @builder / @ui-artisan / @qa-verifier
+- **Tareas:** T-037..T-047.
+- **Implementación:** métricas y benchmarks; frontend React 18 + TS + Vite + Tailwind + Cytoscape con 7 vistas, design tokens, estados loading/empty/error, chat SSE, visor, grafo, control, evaluación.
+- **Pruebas:** `test_metrics.py`, `test_evaluation.py`, Vitest 13 tests, Playwright E2E.
+- **Salida real:** build de producción OK; E2E completo verde en 4.3 s (ingesta → biblioteca → chat con citas → grafo → índice → control).
+- **Errores corregidos:** imports de layout, tipos de Cytoscape (`StylesheetCSS`), fast-refresh del toast, reintentos de `expect.poll`, modo estricto de Playwright.
+
+## 2026-11-27 · FASE 10-12 · @redteam-auditor / @qa-verifier / @architect
+- **Tareas:** T-048..T-058.
+- **Seguridad:** auditoría AppSec + pruebas adversariales; `pip-audit` 0; `npm audit` 0 high/critical; upgrades Pillow 13, pytest 9.2, vitest 5.1.2, react-router 7.18.7.
+- **Backup/ops:** backup consistente con SQLite Backup API, manifiesto SHA-256, restore aislado verificado; scripts doctor/backup/restore/update/uninstall.
+- **Documentación:** README profesional, 7 guías, capturas reales, informe final.
+- **Verificación global:** `182 passed` backend, cobertura **82%**, `ruff`/`mypy` limpios, frontend typecheck/lint/build/vitest/E2E verdes.
+- **Limitaciones:** sin Ollama/GPU en el entorno de referencia; modo hash/extractivo declarado; exFAT sin permisos POSIX. Documentadas en README y SECURITY_AUDIT.
+
+---

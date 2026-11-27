@@ -55,3 +55,23 @@
 ## ADR-012 — Backup con API SQLite + snapshot Qdrant
 **Decisión:** `sqlite3.Connection.backup()` para consistencia WAL; Qdrant se snapshottea con la colección en modo lectura lógica (sin escrituras durante el backup, mutex del contenedor); manifiesto SHA-256 de cada artefacto. Restore solo a directorio aislado.
 **Consecuencia:** backups consistentes y verificables; el servicio pausa la cola durante el snapshot.
+
+## ADR-013 — Venv, Node y node_modules fuera de exFAT
+**Contexto:** el repositorio se ejecutó en un volumen exFAT que no soporta symlinks ni permisos POSIX; `uv` y `npm` fallan al crear enlaces.
+**Decisión:** `scripts/env.sh` aloja venv, Node y build del frontend en `$HOME/.local/share/autorag-forge`; `scripts/frontend.sh` sincroniza el código con rsync, ejecuta npm en ext4 y copia `dist` de vuelta al repo.
+**Consecuencia:** instalación reproducible sin sudo; `frontend/dist` es un artefacto portable. Documentado en README/INSTALLATION y detectado por `doctor.sh`.
+
+## ADR-014 — Upgrades de seguridad con breaking changes controlados
+**Contexto:** la auditoría detectó HIGH/CRITICAL en Pillow, vitest/tinypool y MEDIUM en react-router/pytest.
+**Decisión:** actualizar Pillow 13, pytest 9.2, vitest 5.1.2 + Vite 7 y react-router-dom 7.18.7; repetir suite completa, typecheck, build y E2E.
+**Consecuencia:** 0 HIGH/CRITICAL en dependencias; 4 LOW de plugins Markdown aceptadas y documentadas. No se sacrifica verificabilidad.
+
+## ADR-015 — Extracción GraphRAG heurística cuando no hay LLM
+**Contexto:** sin Ollama no se puede depender de extracción JSON generativa.
+**Decisión:** extractor heurístico determinista (frases capitalizadas, acrónimos, patrones causales/contradicción, claims) con confianza menor y `extractor_model=heuristic-v1`; el LLM se usa cuando está disponible y su salida se valida con Pydantic.
+**Consecuencia:** el grafo es real y útil sin modelo; la UI declara el extractor y el usuario puede reprocesar al instalar Ollama.
+
+## ADR-016 — Snapshot lógico de Qdrant en backups
+**Contexto:** copiar los archivos de Qdrant embebido con el cliente activo puede ser inconsistente.
+**Decisión:** el backup conserva SQLite (Backup API), documentos, assets y un JSONL de puntos (id/vector/payload). La restauración reproduce documentos/chunks/grafo y permite reindexar los vectores.
+**Consecuencia:** backups verificables y restore aislado seguro; el reindexado es explícito y trazable.
