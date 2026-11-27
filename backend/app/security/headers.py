@@ -43,6 +43,33 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+class OriginValidationMiddleware(BaseHTTPMiddleware):
+    """Bloquea mutaciones cross-site aunque la API escuche en loopback.
+
+    Los navegadores envían ``Origin`` en peticiones mutantes; un formulario
+    alojado en un dominio externo no puede falsificarlo. Las herramientas CLI
+    sin ``Origin`` siguen funcionando.
+    """
+
+    MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+    def __init__(self, app: Any, *, allowed: frozenset[str]) -> None:
+        super().__init__(app)
+        self.allowed = allowed
+
+    async def dispatch(
+        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.method.upper() in self.MUTATING:
+            origin = request.headers.get("origin")
+            if origin and origin not in self.allowed:
+                return JSONResponse(
+                    status_code=403,
+                    content=error_body("FORBIDDEN", "Origen no permitido"),
+                )
+        return await call_next(request)
+
+
 class HostValidationMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: Any, *, enforce: bool) -> None:
         super().__init__(app)

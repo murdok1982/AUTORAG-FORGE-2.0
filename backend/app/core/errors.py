@@ -70,6 +70,12 @@ class UnauthorizedError(AppError):
     message = "No autorizado"
 
 
+class ForbiddenError(AppError):
+    code = "FORBIDDEN"
+    status_code = 403
+    message = "Operación no permitida"
+
+
 class ServiceUnavailableError(AppError):
     code = "SERVICE_UNAVAILABLE"
     status_code = 503

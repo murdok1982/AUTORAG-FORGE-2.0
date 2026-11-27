@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.deps import get_container
+from app.api.deps import get_container, require_admin
 from app.core.container import ServiceContainer
 from app.core.errors import ValidationError
 
@@ -112,7 +112,9 @@ async def get_conversation(
     return container.chat.get_conversation(conversation_id)
 
 
-@router.delete("/conversations/{conversation_id}")
+@router.delete(
+    "/conversations/{conversation_id}", dependencies=[Depends(require_admin)]
+)
 async def delete_conversation(
     conversation_id: str, container: ServiceContainer = Depends(get_container)
 ) -> dict[str, Any]:

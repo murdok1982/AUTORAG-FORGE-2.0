@@ -82,7 +82,7 @@ class SyntheticRequest(BaseModel):
     limit: int = Field(10, ge=1, le=50)
 
 
-@router.post("/evaluation/synthetic")
+@router.post("/evaluation/synthetic", dependencies=[Depends(require_admin)])
 async def synthetic_dataset(
     body: SyntheticRequest, container: ServiceContainer = Depends(get_container)
 ) -> dict[str, Any]:

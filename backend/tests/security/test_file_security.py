@@ -100,3 +100,17 @@ def test_unsupported_media(tmp_path: Path) -> None:
         response = upload_fixture(client, payload)
         assert response.status_code in {415, 422}
         assert response.json()["error"]["code"] in {"UNSUPPORTED_MEDIA", "VALIDATION_ERROR"}
+
+
+def test_symlink_document_is_rejected(tmp_path: Path) -> None:
+    from app.core.errors import ValidationError
+    from app.core.security import validate_upload
+
+    target = tmp_path / "real.txt"
+    target.write_text("contenido real", encoding="utf-8")
+    link = tmp_path / "link.txt"
+    link.symlink_to(target)
+    with pytest.raises(ValidationError, match="simbólicos"):
+        validate_upload(
+            link, "link.txt", max_size=1024 * 1024, max_ratio=100
+        )

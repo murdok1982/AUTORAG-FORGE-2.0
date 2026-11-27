@@ -29,6 +29,8 @@ def make_settings(tmp_path: Path, **overrides: object) -> Settings:
         "WATCHER_ENABLED": False,
         "AUTORAG_RATE_LIMIT_PER_MINUTE": 1000,
         "LOG_LEVEL": "WARNING",
+        # La suite usa parsing en proceso; el sandbox tiene pruebas dedicadas.
+        "parser_sandbox_enabled": False,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)  # type: ignore[arg-type]

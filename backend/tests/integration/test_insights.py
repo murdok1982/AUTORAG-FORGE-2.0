@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -79,3 +80,13 @@ def test_analyze_requires_distinct_documents(worker_client: TestClient) -> None:
         "/api/v1/insights/analyze", json={"doc_a": "doc_x", "doc_b": "doc_x"}
     )
     assert response.status_code == 422
+
+
+def test_observability_history_records_aggregates(client) -> None:
+    dashboard = client.get("/api/v1/system/dashboard")
+    assert dashboard.status_code == 200
+    history = client.get("/api/v1/system/history?limit=10").json()
+    assert history["items"], "el dashboard debe registrar una muestra"
+    sample = history["items"][0]["metrics"]
+    assert "documents" in sample and "chunks" in sample
+    assert "token" not in json.dumps(sample).lower()

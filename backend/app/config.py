@@ -11,6 +11,8 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.net import UnsafeEndpointError, parse_loopback_url
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -28,11 +30,14 @@ class Settings(BaseSettings):
     # --- Red ---
     host: str = Field("127.0.0.1", alias="AUTORAG_HOST")
     port: int = Field(8000, alias="AUTORAG_PORT")
+    allow_public_bind: bool = Field(False, alias="AUTORAG_ALLOW_PUBLIC_BIND")
     cors_origins_raw: str = Field(
         "http://127.0.0.1:5173,http://localhost:5173", alias="AUTORAG_CORS_ORIGINS"
     )
     api_token: str = Field("", alias="AUTORAG_API_TOKEN")
     rate_limit_per_minute: int = Field(120, alias="AUTORAG_RATE_LIMIT_PER_MINUTE")
+    rate_limit_max_keys: int = Field(10000, alias="AUTORAG_RATE_LIMIT_MAX_KEYS")
+    session_ttl_minutes: int = Field(480, alias="AUTORAG_SESSION_TTL_MINUTES")
 
     # --- Rutas ---
     storage_dir_raw: Path = Field(Path("storage"), alias="AUTORAG_STORAGE_DIR")
@@ -65,11 +70,21 @@ class Settings(BaseSettings):
     ocr_min_chars_per_page: int = 80
     vlm_enabled: Literal["auto", "true", "false"] = "auto"
     embedding_dim: int = 512
+    max_pdf_pages: int = 5000
+    parser_sandbox_enabled: bool = True
+    parser_timeout_seconds: float = 300.0
+    parser_memory_limit_mb: int = 3072
+    parser_cpu_limit_seconds: int = 600
 
     # --- Recuperación ---
     rag_top_k: int = 8
     rag_candidates: int = 40
     rag_rrf_k: int = 60
+    rag_bm25_weight: float = 1.0
+    rag_vector_weight: float = 1.0
+    rag_neighbor_expansion: bool = True
+    rag_neighbor_limit: int = 4
+    rag_parent_child: bool = True
     crosslink_threshold: float = 0.78
     entity_merge_threshold: float = 0.92
 
@@ -96,6 +111,13 @@ class Settings(BaseSettings):
             raise ValueError("El valor debe ser positivo")
         return value
 
+    @field_validator("rag_bm25_weight", "rag_vector_weight")
+    @classmethod
+    def _fusion_weight(cls, value: float) -> float:
+        if not 0.0 <= value <= 10.0:
+            raise ValueError("Los pesos de fusión deben estar entre 0 y 10")
+        return value
+
     @field_validator("max_decompression_ratio")
     @classmethod
     def _ratio(cls, value: int) -> int:
@@ -103,10 +125,31 @@ class Settings(BaseSettings):
             raise ValueError("MAX_DECOMPRESSION_RATIO debe ser >= 10")
         return value
 
+    @field_validator("host")
+    @classmethod
+    def _host_value(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned or len(cleaned) > 255:
+            raise ValueError("AUTORAG_HOST inválido")
+        return cleaned
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def _ollama_endpoint(cls, value: str) -> str:
+        try:
+            return parse_loopback_url(value).url
+        except UnsafeEndpointError as exc:
+            raise ValueError(
+                "OLLAMA_BASE_URL debe ser una URL http(s) a loopback real "
+                "(127.0.0.1/::1/localhost), sin credenciales ni redirecciones"
+            ) from exc
+
     @model_validator(mode="after")
     def _validate_network(self) -> Settings:
-        if not self.ollama_base_url.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]")):
-            raise ValueError("OLLAMA_BASE_URL debe apuntar a loopback (127.0.0.1/localhost/[::1])")
+        if not self.is_loopback and not self.allow_public_bind:
+            raise ValueError(
+                "Exponer la API fuera de loopback requiere AUTORAG_ALLOW_PUBLIC_BIND=true"
+            )
         return self
 
     # --- Propiedades derivadas ---

@@ -23,7 +23,11 @@ from app.core.errors import (
     error_body,
 )
 from app.core.logging import setup_logging
-from app.security.headers import HostValidationMiddleware, SecurityHeadersMiddleware
+from app.security.headers import (
+    HostValidationMiddleware,
+    OriginValidationMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.security.rate_limit import RateLimitMiddleware
 
 logger = logging.getLogger(__name__)
@@ -67,11 +71,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=config.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-API-Token", "Accept"],
+        allow_headers=["Content-Type", "X-API-Token", "X-CSRF-Token", "Accept"],
         expose_headers=["X-Request-ID", "X-RateLimit-Group"],
     )
-    app.add_middleware(RateLimitMiddleware, per_minute=config.rate_limit_per_minute)
+    app.add_middleware(
+        RateLimitMiddleware,
+        per_minute=config.rate_limit_per_minute,
+        max_keys=config.rate_limit_max_keys,
+    )
     app.add_middleware(HostValidationMiddleware, enforce=config.is_loopback)
+    local_origins = set(config.cors_origins)
+    local_origins.update(
+        {
+            f"http://127.0.0.1:{config.port}",
+            f"http://localhost:{config.port}",
+            f"http://[::1]:{config.port}",
+        }
+    )
+    app.add_middleware(OriginValidationMiddleware, allowed=frozenset(local_origins))
     app.add_middleware(SecurityHeadersMiddleware)
 
     @app.exception_handler(AppError)

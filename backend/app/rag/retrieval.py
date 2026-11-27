@@ -1,4 +1,11 @@
-"""Recuperación híbrida: BM25 + vectorial + RRF + reranking local."""
+"""Recuperación híbrida: BM25 + vectorial + RRF + reranking local.
+
+Invariante de seguridad: si existe un ``ScopeFilter`` activo, **ninguna**
+fuente de recuperación (BM25, vectorial, fallback léxico, expansión de
+vecinos o reranking) puede devolver chunks de documentos fuera del scope.
+El filtro se aplica en SQL/Qdrant y se vuelve a comprobar en memoria antes de
+construir el contexto y las citas.
+"""
 
 from __future__ import annotations
 
@@ -12,13 +19,22 @@ logger = logging.getLogger(__name__)
 
 
 def reciprocal_rank_fusion(
-    rankings: list[list[str]], *, k: int = 60, limit: int | None = None
+    rankings: list[list[str]],
+    *,
+    k: int = 60,
+    limit: int | None = None,
+    weights: list[float] | None = None,
 ) -> list[tuple[str, float]]:
-    """Fusiona listas ordenadas de IDs con Reciprocal Rank Fusion determinista."""
+    """Fusiona listas ordenadas de IDs con Weighted Reciprocal Rank Fusion."""
     scores: dict[str, float] = {}
-    for ranking in rankings:
+    for index, ranking in enumerate(rankings):
+        weight = 1.0
+        if weights is not None and index < len(weights):
+            weight = float(weights[index])
+        if weight <= 0:
+            continue
         for rank, chunk_id in enumerate(ranking, start=1):
-            scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (k + rank)
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + weight / (k + rank)
     ordered = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     return ordered[:limit] if limit else ordered
 
@@ -90,6 +106,46 @@ class RetrievalService:
         document_ids.update(row["id"] for row in rows)
         return sorted(document_ids)
 
+    @staticmethod
+    def _apply_scope(
+        chunks: dict[str, dict[str, Any]], scope_ids: list[str] | None
+    ) -> dict[str, dict[str, Any]]:
+        """Segunda barrera: descarta cualquier chunk fuera del scope autorizado."""
+        if scope_ids is None:
+            return chunks
+        allowed = set(scope_ids)
+        return {
+            chunk_id: chunk
+            for chunk_id, chunk in chunks.items()
+            if str(chunk.get("doc_id")) in allowed
+        }
+
+    def _lexical_fallback(
+        self,
+        question: str,
+        *,
+        limit: int,
+        scope_ids: list[str] | None,
+    ) -> list[dict[str, Any]]:
+        escaped = (
+            question[:80].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        like = f"%{escaped}%"
+        params: list[Any] = [like]
+        doc_filter = ""
+        if scope_ids is not None:
+            if not scope_ids:
+                return []
+            placeholders = ",".join("?" for _ in scope_ids)
+            doc_filter = f" AND doc_id IN ({placeholders})"
+            params.extend(scope_ids)
+        params.append(limit)
+        return self.container.db.query_all(
+            f"SELECT * FROM chunks WHERE content LIKE ? ESCAPE '\\'{doc_filter} "
+            "ORDER BY id LIMIT ?",
+            tuple(params),
+        )
+
     async def retrieve(
         self,
         question: str,
@@ -98,6 +154,7 @@ class RetrievalService:
         candidates: int | None = None,
         scope: ScopeFilter | None = None,
         use_rerank: bool = True,
+        expand_neighbors: bool | None = None,
     ) -> dict[str, Any]:
         settings = self.container.settings
         top_k = top_k or int(
@@ -129,20 +186,23 @@ class RetrievalService:
         except Exception as exc:
             warnings.append(f"Búsqueda vectorial no disponible: {type(exc).__name__}")
         fused = reciprocal_rank_fusion(
-            [bm25_ids, vector_ids], k=settings.rag_rrf_k, limit=candidates
+            [bm25_ids, vector_ids],
+            k=settings.rag_rrf_k,
+            limit=candidates,
+            weights=[settings.rag_bm25_weight, settings.rag_vector_weight],
         )
         chunk_ids = [chunk_id for chunk_id, _ in fused]
         chunk_map = self.container.chunks.by_ids(chunk_ids)
         fused = [(chunk_id, score) for chunk_id, score in fused if chunk_id in chunk_map]
         if not chunk_map and question.strip():
-            # Fallback léxico tolerante si FTS5 no devuelve nada.
-            like = f"%{question[:80]}%"
-            rows = self.container.db.query_all(
-                "SELECT * FROM chunks WHERE content LIKE ? LIMIT ?", (like, candidates)
-            )
+            # Fallback léxico tolerante si FTS5 no devuelve nada; respeta el scope.
+            rows = self._lexical_fallback(question, limit=candidates, scope_ids=scope_ids)
             chunk_map = {row["id"]: row for row in rows}
             fused = [(row["id"], 1.0 / (index + 1)) for index, row in enumerate(rows)]
-        docs = self._documents_for(chunk_map.values())
+        # Tercera barrera: nada que no esté autorizado puede entrar al contexto.
+        chunk_map = self._apply_scope(chunk_map, scope_ids)
+        fused = [(chunk_id, score) for chunk_id, score in fused if chunk_id in chunk_map]
+        docs = self._documents_for(chunk_map.values(), scope_ids)
         for chunk in chunk_map.values():
             doc = docs.get(chunk["doc_id"], {})
             chunk["doc_title"] = doc.get("title", "")
@@ -152,6 +212,21 @@ class RetrievalService:
         selected_ids = [chunk_id for chunk_id, _ in fused[:top_k]]
         if use_rerank and selected_ids:
             selected_ids = await self._rerank(question, selected_ids, chunk_map)
+        expanded = 0
+        if expand_neighbors is None:
+            expand_neighbors = settings.rag_neighbor_expansion
+        if expand_neighbors and selected_ids:
+            selected_ids, added = self._expand_neighbors(
+                selected_ids,
+                chunk_map,
+                scope_ids=scope_ids,
+                limit=settings.rag_neighbor_limit,
+            )
+            expanded = len(added)
+            for chunk in added:
+                doc = docs.get(chunk["doc_id"], {})
+                chunk["doc_title"] = doc.get("title", "")
+                chunk["doc_author"] = doc.get("author")
         top_chunks = [
             chunk_map[chunk_id] for chunk_id in selected_ids if chunk_id in chunk_map
         ]
@@ -190,6 +265,7 @@ class RetrievalService:
             "scope_ids": scope_ids,
             "warnings": warnings,
             "candidates": len(fused),
+            "expanded": expanded,
         }
 
     def _empty_result(
@@ -207,6 +283,7 @@ class RetrievalService:
             "scope_ids": scope_ids,
             "warnings": [warning],
             "candidates": candidates,
+            "expanded": 0,
         }
 
     async def _rerank(
@@ -217,16 +294,87 @@ class RetrievalService:
 
             reranker = get_reranker(self.container)
             ranked = await reranker.rerank(
-                question, [chunk_map[chunk_id] for chunk_id in chunk_ids if chunk_id in chunk_map]
+                question,
+                [
+                    chunk_map[chunk_id]
+                    for chunk_id in chunk_ids
+                    if chunk_id in chunk_map
+                ],
             )
             if ranked:
-                return [chunk["id"] for chunk in ranked]
+                # Solo se permite reordenar; nunca añadir IDs ajenos al conjunto.
+                allowed = set(chunk_ids)
+                reordered = [chunk["id"] for chunk in ranked if chunk["id"] in allowed]
+                if reordered:
+                    return reordered
         except Exception as exc:
             logger.info("Rerank no aplicado: %s", type(exc).__name__)
         return chunk_ids
 
-    def _documents_for(self, chunks: Any) -> dict[str, dict[str, Any]]:
-        doc_ids = sorted({chunk["doc_id"] for chunk in chunks})
+    def _expand_neighbors(
+        self,
+        selected_ids: list[str],
+        chunk_map: dict[str, dict[str, Any]],
+        *,
+        scope_ids: list[str] | None,
+        limit: int,
+    ) -> tuple[list[str], list[dict[str, Any]]]:
+        """Expansión determinista de vecinos (parent-child) con scope y presupuesto."""
+        if limit <= 0 or not selected_ids:
+            return selected_ids, []
+        budget = 6000 - sum(
+            int(chunk_map[cid].get("token_count", 0) or 0)
+            for cid in selected_ids
+            if cid in chunk_map
+        )
+        if budget <= 0:
+            return selected_ids, []
+        result = list(selected_ids)
+        present = set(result)
+        added: list[dict[str, Any]] = []
+        for chunk_id in selected_ids[:2]:
+            chunk = chunk_map.get(chunk_id)
+            if not chunk:
+                continue
+            doc_id = str(chunk["doc_id"])
+            if scope_ids is not None and doc_id not in set(scope_ids):
+                continue
+            ordinal = int(chunk.get("ordinal", 0) or 0)
+            section = chunk.get("section")
+            rows = self.container.db.query_all(
+                """
+                SELECT * FROM chunks
+                WHERE doc_id = ? AND ordinal BETWEEN ? AND ?
+                  AND (? IS NULL OR section IS ?)
+                ORDER BY ordinal
+                """,
+                (doc_id, max(0, ordinal - 1), ordinal + 1, section, section),
+            )
+            for row in rows:
+                if len(added) >= limit or budget <= 0:
+                    break
+                if row["id"] in present:
+                    continue
+                if scope_ids is not None and str(row["doc_id"]) not in set(scope_ids):
+                    continue
+                cost = int(row.get("token_count", 0) or 0)
+                if cost > budget:
+                    continue
+                budget -= cost
+                row["_expanded"] = True
+                chunk_map[row["id"]] = row
+                added.append(row)
+                result.append(row["id"])
+                present.add(row["id"])
+        return result, added
+
+    def _documents_for(
+        self, chunks: Any, scope_ids: list[str] | None = None
+    ) -> dict[str, dict[str, Any]]:
+        doc_ids = sorted({str(chunk["doc_id"]) for chunk in chunks})
+        if scope_ids is not None:
+            allowed = set(scope_ids)
+            doc_ids = [doc_id for doc_id in doc_ids if doc_id in allowed]
         if not doc_ids:
             return {}
         placeholders = ",".join("?" for _ in doc_ids)

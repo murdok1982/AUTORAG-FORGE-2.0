@@ -189,6 +189,7 @@ class Citation:
     excerpt: str
     score: float = 0.0
     valid: bool = True
+    chunk_hash: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -199,6 +200,7 @@ class Citation:
             "page_start": self.page_start,
             "page_end": self.page_end,
             "chunk_id": self.chunk_id,
+            "chunk_hash": self.chunk_hash,
             "excerpt": self.excerpt,
             "score": round(self.score, 4),
             "valid": self.valid,

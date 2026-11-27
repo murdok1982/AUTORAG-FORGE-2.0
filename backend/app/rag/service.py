@@ -276,6 +276,12 @@ class RagService:
             labels = {node["id"]: node["label"] for node in subgraph["nodes"]}
             neighbour_ids.update(node["id"] for node in subgraph["nodes"])
             for edge in subgraph["edges"][:12]:
+                edge_doc = edge.get("doc_id")
+                if scope_ids is not None and edge_doc and edge_doc not in scope_ids:
+                    continue
+                if scope_ids is not None and not edge_doc:
+                    # Sin procedencia no se puede garantizar el ámbito: se omite.
+                    continue
                 evidence.append(
                     {
                         "source": labels.get(edge["source"], edge["source"]),

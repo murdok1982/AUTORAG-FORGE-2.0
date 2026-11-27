@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from app.api.deps import get_container
+from app.api.deps import get_container, require_admin
 from app.core.container import ServiceContainer
 from app.core.errors import ValidationError
 from app.core.security import sanitize_filename
@@ -33,7 +33,7 @@ async def formats() -> dict[str, Any]:
     }
 
 
-@router.post("/ingestion/upload")
+@router.post("/ingestion/upload", dependencies=[Depends(require_admin)])
 async def upload(
     request: Request,
     file: UploadFile = File(...),
@@ -83,21 +83,21 @@ async def ingestion_events(
     return {"items": container.jobs.events(job_id=job_id, limit=limit)}
 
 
-@router.post("/ingestion/scan-inbox")
+@router.post("/ingestion/scan-inbox", dependencies=[Depends(require_admin)])
 async def scan_inbox(container: ServiceContainer = Depends(get_container)) -> dict[str, Any]:
     result = await container.ingestion.scan_inbox()
     container.audit.log("inbox_scan", details=result)
     return result
 
 
-@router.post("/ingestion/{doc_id}/reprocess")
+@router.post("/ingestion/{doc_id}/reprocess", dependencies=[Depends(require_admin)])
 async def reprocess(
     doc_id: str, container: ServiceContainer = Depends(get_container)
 ) -> dict[str, Any]:
     return await container.ingestion.reprocess(doc_id)
 
 
-@router.post("/ingestion/{doc_id}/cancel")
+@router.post("/ingestion/{doc_id}/cancel", dependencies=[Depends(require_admin)])
 async def cancel_document(
     doc_id: str, container: ServiceContainer = Depends(get_container)
 ) -> dict[str, Any]:
@@ -140,7 +140,7 @@ async def job_stages(
     return {"items": container.jobs.stages(job_id)}
 
 
-@router.post("/jobs/{job_id}/cancel")
+@router.post("/jobs/{job_id}/cancel", dependencies=[Depends(require_admin)])
 async def cancel_job(
     job_id: str, container: ServiceContainer = Depends(get_container)
 ) -> dict[str, Any]:
@@ -148,7 +148,7 @@ async def cancel_job(
     return {"job": job, "cancel_requested": True}
 
 
-@router.post("/jobs/{job_id}/retry")
+@router.post("/jobs/{job_id}/retry", dependencies=[Depends(require_admin)])
 async def retry_job(
     job_id: str, container: ServiceContainer = Depends(get_container)
 ) -> dict[str, Any]:

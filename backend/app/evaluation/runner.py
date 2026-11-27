@@ -9,7 +9,7 @@ from typing import Any
 from app.core.container import ServiceContainer
 from app.core.errors import NotFoundError, ValidationError
 from app.core.utils import new_id, utcnow
-from app.evaluation.metrics import aggregate, citation_accuracy, evaluate_retrieval
+from app.evaluation.metrics import aggregate, evaluate_generation, evaluate_retrieval
 from app.rag.citations import build_citations, validate_all
 from app.rag.retrieval import RetrievalService
 
@@ -93,8 +93,15 @@ class EvaluationService:
                         citations, result["chunk_map"], result["docs"]
                     )
                     citations_payload = [citation.to_dict() for citation in valid]
-                    citation_scores.append(citation_accuracy(citations_payload))
-                    metrics["citation_accuracy"] = citation_scores[-1]
+                    generation_metrics = evaluate_generation(
+                        item["query"],
+                        answer,
+                        [str(chunk["content"]) for chunk in result["chunks"]],
+                        citations_payload,
+                        item["relevant_chunk_ids"],
+                    )
+                    metrics.update(generation_metrics)
+                    citation_scores.append(generation_metrics["citation_accuracy"])
                 per_query.append(metrics)
                 with self.container.db.transaction() as conn:
                     conn.execute(

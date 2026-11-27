@@ -18,8 +18,10 @@ from app.db.repositories.documents import DocumentRepository
 from app.db.repositories.graph import GraphRepository
 from app.db.repositories.indexing import IndexVersionRepository, OutboxRepository
 from app.db.repositories.jobs import JobRepository
+from app.db.repositories.sessions import SessionRepository
 from app.db.repositories.settings import AuditRepository, SettingsRepository
 from app.llm.ollama import OllamaClient
+from app.observability.history import MetricsHistory
 from app.resources.manager import ResourceManager
 from app.vector.embeddings import EmbeddingEngine
 from app.vector.store import VectorStore, collection_name
@@ -47,6 +49,8 @@ class ServiceContainer:
         self.chat = ChatRepository(self.db)
         self.settings_repo = SettingsRepository(self.db)
         self.audit = AuditRepository(self.db)
+        self.sessions = SessionRepository(self.db)
+        self.history = MetricsHistory(self.db)
         self.outbox = OutboxRepository(self.db)
         self.index_versions = IndexVersionRepository(self.db)
 
@@ -85,6 +89,7 @@ class ServiceContainer:
             dim=self.embeddings.dim,
             model=self.embeddings.version,
         )
+        self.sessions.purge_expired()
         await self._refresh_model_registry()
         self._started = True
         logger.info(

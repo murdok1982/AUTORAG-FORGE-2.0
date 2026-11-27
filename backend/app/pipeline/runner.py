@@ -164,9 +164,23 @@ class PipelineRunner:
         parser = get_parser(doc["format"])
         metadata = doc.get("metadata") or {}
         original_name = str(metadata.get("original_name") or path.name)
-        parsed: ParsedDocument = await self._run_blocking(
-            parser.parse, path, original_name=original_name
-        )
+        if self.settings.parser_sandbox_enabled:
+            from app.ingestion.sandbox import parse_in_sandbox
+
+            parsed: ParsedDocument = await self._run_blocking(
+                parse_in_sandbox,
+                doc["format"],
+                path,
+                original_name=original_name,
+                settings=self.settings,
+            )
+        else:
+            logger.warning(
+                "Parser en proceso principal (sandbox desactivado) para %s", doc["id"]
+            )
+            parsed = await self._run_blocking(
+                parser.parse, path, original_name=original_name
+            )
         if not parsed.blocks or sum(len(block.text.strip()) for block in parsed.blocks) < 5:
             raise ParseError(
                 "El documento no contiene texto extraíble"

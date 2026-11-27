@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from app.api.deps import get_container, require_admin
@@ -35,12 +35,15 @@ async def dashboard(container: ServiceContainer = Depends(get_container)) -> dic
     resources = container.resources.snapshot().as_dict()
     recent_docs = container.documents.list_documents(page=1, page_size=6)[0]
     activity = container.audit.recent(12)
-    return {
+    chunks_total = container.chunks.count()
+    outbox = container.outbox.stats()
+    ollama_available = (await container.llm.health()).available
+    payload = {
         "documents": documents,
         "graph": graph,
         "jobs": jobs,
         "chunks": {
-            "total": container.chunks.count(),
+            "total": chunks_total,
             "by_type": container.chunks.count_by_type(),
         },
         "queries": container.chat.count_queries(),
@@ -48,13 +51,73 @@ async def dashboard(container: ServiceContainer = Depends(get_container)) -> dic
         "resources": resources,
         "engines": {
             "qdrant": container.vector.available,
-            "ollama": (await container.llm.health()).available,
+            "ollama": ollama_available,
             "embeddings": container.embeddings.backend,
             "worker": bool(container.worker and container.worker.running),
         },
         "recent_documents": recent_docs,
         "activity": activity,
-        "outbox": container.outbox.stats(),
+        "outbox": outbox,
+    }
+    container.history.maybe_record(
+        {
+            "documents": documents.get("total", 0),
+            "documents_ready": documents.get("ready", 0),
+            "chunks": chunks_total,
+            "jobs_queued": jobs.get("queued", 0),
+            "jobs_failed": jobs.get("failed", 0),
+            "qdrant_available": container.vector.available,
+            "ollama_available": ollama_available,
+            "outbox_pending": outbox.get("pending_total", 0),
+            "ram_available_mb": resources.get("ram_available_mb"),
+            "ram_total_mb": resources.get("ram_total_mb"),
+            "disk_free_gb": resources.get("disk_free_gb"),
+            "load_1m": resources.get("load_1m"),
+            "vram_mb": resources.get("vram_mb"),
+        }
+    )
+    return payload
+
+
+@router.get("/system/security")
+async def security(
+    request: Request, container: ServiceContainer = Depends(get_container)
+) -> dict[str, Any]:
+    limiter = getattr(request.app.state, "rate_limiter", None)
+    settings: Settings = container.settings
+    return {
+        "rate_limit": limiter.metrics() if limiter is not None else {},
+        "sessions": container.sessions.stats(),
+        "auth": {
+            "token_configured": bool(settings.api_token),
+            "session_ttl_minutes": settings.session_ttl_minutes,
+            "cookie": "HttpOnly + SameSite=Strict + Secure(https)",
+            "csrf": "X-CSRF-Token verificado en servidor",
+        },
+        "bind": {
+            "host": settings.host,
+            "loopback_only": settings.is_loopback,
+            "public_bind_acknowledged": settings.allow_public_bind,
+        },
+        "parser_sandbox": {
+            "enabled": settings.parser_sandbox_enabled,
+            "timeout_seconds": settings.parser_timeout_seconds,
+            "memory_limit_mb": settings.parser_memory_limit_mb,
+            "cpu_limit_seconds": settings.parser_cpu_limit_seconds,
+        },
+    }
+
+
+@router.get("/system/history")
+async def history(
+    limit: int = Query(100, ge=1, le=1000),
+    container: ServiceContainer = Depends(get_container),
+) -> dict[str, Any]:
+    return {
+        "items": container.history.list(limit),
+        "samples": container.history.count(),
+        "retention": 5000,
+        "interval_seconds": 30,
     }
 
 
@@ -227,6 +290,23 @@ async def export_diagnostics(
         archive.writestr("info.json", json.dumps(info_data, indent=2, ensure_ascii=False))
         archive.writestr("config.json", json.dumps(config, indent=2, ensure_ascii=False))
         archive.writestr("integrity.json", json.dumps(await integrity(container), indent=2))
+        archive.writestr(
+            "history.json",
+            json.dumps(container.history.list(200), indent=2, ensure_ascii=False),
+        )
+        archive.writestr(
+            "security.json",
+            json.dumps(
+                {
+                    "sessions": container.sessions.stats(),
+                    "rate_limit": container.settings.rate_limit_per_minute,
+                    "parser_sandbox": settings.parser_sandbox_enabled,
+                    "auth_token_configured": bool(settings.api_token),
+                    "loopback_only": settings.is_loopback,
+                },
+                indent=2,
+            ),
+        )
         archive.writestr("app.log", log_tail)
     container.audit.log("diagnostics_export")
     filename = f"autorag-diagnostics-{utcnow().replace(':', '')}.zip"

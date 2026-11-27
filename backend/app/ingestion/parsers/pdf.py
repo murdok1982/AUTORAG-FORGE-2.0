@@ -65,6 +65,12 @@ class PDFParser:
         if document.is_encrypted and not document.authenticate(""):
             document.close()
             raise ParseError("PDF cifrado: no se puede procesar sin contraseña")
+        if document.page_count > settings.max_pdf_pages:
+            pages = document.page_count
+            document.close()
+            raise ParseError(
+                f"PDF con {pages} páginas excede el límite de {settings.max_pdf_pages}"
+            )
 
         metadata = dict(document.metadata or {})
         title = (

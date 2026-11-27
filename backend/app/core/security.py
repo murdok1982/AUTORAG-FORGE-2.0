@@ -176,6 +176,8 @@ def validate_upload(
     max_ratio: int,
 ) -> FileInfo:
     size = source.stat().st_size
+    if source.is_symlink():
+        raise ValidationError("No se aceptan enlaces simbólicos como documentos")
     if size == 0:
         raise ValidationError("El archivo está vacío")
     if size > max_size:

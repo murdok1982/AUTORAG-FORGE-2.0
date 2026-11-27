@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any
 
@@ -60,9 +61,14 @@ def build_citations(
                 excerpt=excerpt_for(str(chunk.get("content", "")), query),
                 score=float(chunk.get("_score", 0.0)),
                 valid=True,
+                chunk_hash=str(chunk["content_hash"]) if chunk.get("content_hash") else None,
             )
         )
     return citations
+
+
+def content_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def validate_citation(
@@ -79,6 +85,19 @@ def validate_citation(
     if not excerpt:
         return False
     if excerpt not in content:
+        return False
+    # Integridad del fragmento: el hash declarado debe coincidir con el texto
+    # actual y con el hash persistido durante el chunking. Los fixtures
+    # sintéticos sin hash SHA-256 real se omiten para no fingir integridad.
+    stored_hash = chunk.get("content_hash")
+    stored_hash = str(stored_hash) if stored_hash else ""
+    if re.fullmatch(r"[0-9a-f]{64}", stored_hash) and (
+        content_hash(str(chunk.get("content", ""))) != stored_hash
+    ):
+        return False
+    if citation.chunk_hash and (
+        not stored_hash or citation.chunk_hash != str(stored_hash)
+    ):
         return False
     if doc_title is not None and normalize(doc_title) != normalize(citation.doc_title):
         return False

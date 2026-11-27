@@ -53,6 +53,27 @@ def test_missing_chunk_is_invalid() -> None:
     assert not validate_citation(citation, None, "Manual")
 
 
+def test_chunk_hash_integrity_is_verified() -> None:
+    import hashlib
+
+    content = "Evidencia íntegra del documento original."
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    chunk = {
+        "id": "chk_hash",
+        "doc_id": "doc_1",
+        "content": content,
+        "content_hash": digest,
+        "doc_title": "Manual",
+    }
+    citation = build_citations([chunk])[0]
+    assert citation.chunk_hash == digest
+    assert validate_citation(citation, chunk, "Manual")
+    tampered_chunk = {**chunk, "content": content + " alterado"}
+    assert not validate_citation(citation, tampered_chunk, "Manual")
+    citation.chunk_hash = "0" * 64
+    assert not validate_citation(citation, chunk, "Manual")
+
+
 def test_validate_all_reports_invalid_ids() -> None:
     citation = build_citations([CHUNK])[0]
     tampered = build_citations([{**CHUNK, "id": "chk_fake", "doc_id": "doc_fake"}])[0]

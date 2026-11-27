@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.config import Settings
 from app.core.errors import ModelUnavailableError
+from app.core.net import parse_loopback_url
 
 logger = logging.getLogger(__name__)
 
@@ -51,12 +52,15 @@ class OllamaClient:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        # Defensa en profundidad: no confiar en que Settings ya validó.
+        endpoint = parse_loopback_url(settings.ollama_base_url)
+        self.base_url = endpoint.url
         timeout = httpx.Timeout(
             settings.ollama_timeout_seconds,
             connect=settings.ollama_connect_timeout_seconds,
         )
         self._client = httpx.AsyncClient(
-            base_url=settings.ollama_base_url.rstrip("/"),
+            base_url=self.base_url,
             timeout=timeout,
             follow_redirects=False,
             limits=httpx.Limits(max_connections=4, max_keepalive_connections=2),

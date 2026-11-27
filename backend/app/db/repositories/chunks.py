@@ -123,11 +123,22 @@ class ChunkRepository:
                 tuple(params),
             )
         except Exception:
-            # Consulta FTS malformada: degradar a LIKE determinista.
-            like = f"%{query[:120]}%"
+            # Consulta FTS malformada: degradar a LIKE determinista respetando el scope.
+            escaped = query[:120].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{escaped}%"
+            fallback_params: list[Any] = [like]
+            fallback_filter = ""
+            if doc_ids is not None:
+                if not doc_ids:
+                    return []
+                placeholders = ",".join("?" for _ in doc_ids)
+                fallback_filter = f" AND doc_id IN ({placeholders})"
+                fallback_params.extend(doc_ids)
+            fallback_params.append(limit)
             rows = self.db.query_all(
-                "SELECT *, 0.0 AS rank FROM chunks WHERE content LIKE ? ORDER BY id LIMIT ?",
-                (like, limit),
+                f"SELECT *, 0.0 AS rank FROM chunks WHERE content LIKE ? ESCAPE '\\'"
+                f"{fallback_filter} ORDER BY id LIMIT ?",
+                tuple(fallback_params),
             )
         for row in rows:
             row["score"] = -float(row.get("rank") or 0.0)
