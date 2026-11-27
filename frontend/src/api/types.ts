@@ -497,3 +497,34 @@ export interface BackupManifest {
   total_bytes: number;
   verification?: { valid: boolean; problems: string[] };
 }
+
+export interface SecurityInfo {
+  rate_limit: {
+    buckets: number;
+    max_keys: number;
+    per_minute: number;
+    allowed: number;
+    rejected: number;
+    evictions: number;
+    sweeps: number;
+    calls: number;
+  };
+  sessions: { active: number; revoked: number; total: number };
+  auth: {
+    token_configured: boolean;
+    session_ttl_minutes: number;
+    cookie: string;
+    csrf: string;
+  };
+  bind: {
+    host: string;
+    loopback_only: boolean;
+    public_bind_acknowledged: boolean;
+  };
+  parser_sandbox: {
+    enabled: boolean;
+    timeout_seconds: number;
+    memory_limit_mb: number;
+    cpu_limit_seconds: number;
+  };
+}

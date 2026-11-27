@@ -20,7 +20,8 @@ import {
   TriangleAlert,
   Wrench,
 } from "lucide-react";
-import { api, download, getAdminToken, setAdminToken } from "../../api/client";
+import { api, download, getSession, loginAdmin, logoutAdmin } from "../../api/client";
+import type { SessionStatus } from "../../api/client";
 import type { BackupManifest } from "../../api/types";
 import {
   useBackups,
@@ -29,6 +30,7 @@ import {
   useLogs,
   useModels,
   useResources,
+  useSecurity,
   useSettings,
 } from "../../hooks/useApi";
 import { Badge } from "../../components/ui/Badge";
@@ -59,10 +61,13 @@ export default function SystemPage() {
   const settings = useSettings();
   const models = useModels();
   const resources = useResources();
+  const security = useSecurity();
   const logs = useLogs(250);
   const backups = useBackups();
   const integrity = useIntegrity();
-  const [token, setToken] = useState(getAdminToken());
+  const [token, setToken] = useState("");
+  const [session, setSession] = useState<SessionStatus | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
   const [profile, setProfile] = useState("BALANCED");
   const [chatModel, setChatModel] = useState("");
   const [embedModel, setEmbedModel] = useState("");
@@ -74,6 +79,48 @@ export default function SystemPage() {
   const [restoreBackup, setRestoreBackup] = useState<BackupManifest | null>(null);
   const [restoreTarget, setRestoreTarget] = useState("");
   const [restoreReport, setRestoreReport] = useState<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getSession()
+      .then((value) => {
+        if (active) setSession(value);
+      })
+      .catch(() => {
+        if (active) setSession(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleLogin() {
+    setAuthBusy(true);
+    try {
+      await loginAdmin(token.trim());
+      setToken("");
+      setSession(await getSession());
+      toast.push("Sesión administrativa iniciada (cookie HttpOnly)", "success");
+      await queryClient.invalidateQueries();
+    } catch (error) {
+      toast.push(error instanceof Error ? error.message : "No se pudo iniciar sesión", "error");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setAuthBusy(true);
+    try {
+      await logoutAdmin();
+      setSession(await getSession());
+      toast.push("Sesión revocada", "info");
+    } catch (error) {
+      toast.push(error instanceof Error ? error.message : "No se pudo cerrar sesión", "error");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
   useEffect(() => {
     const effective = settings.data?.effective;
@@ -755,54 +802,133 @@ export default function SystemPage() {
             </Panel>
           </div>
 
-          <Panel title="Acceso administrativo" subtitle="Token opcional para endpoints protegidos">
+          <Panel
+            title="Acceso administrativo"
+            subtitle="Sesión local con cookie HttpOnly, CSRF y revocación"
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <Input
-                label="Token de administración"
+                label={session?.authenticated ? "Sesión activa" : "Token de administración"}
                 type="password"
-                placeholder="Se guarda solo en este navegador"
+                placeholder={
+                  session?.authenticated
+                    ? "Sesión autenticada"
+                    : "Se intercambia por una cookie HttpOnly"
+                }
                 value={token}
                 onChange={(event) => setToken(event.target.value)}
                 leading={<KeyRound size={13} />}
-                hint="X-API-Token"
+                hint="POST /session/login"
                 className="flex-1"
+                disabled={Boolean(session?.authenticated)}
               />
               <div className="flex gap-2 pb-0.5">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<Save size={13} />}
-                  onClick={() => {
-                    setAdminToken(token.trim());
-                    toast.push(
-                      token.trim() ? "Token guardado en el navegador" : "Token eliminado",
-                      "success",
-                    );
-                  }}
-                >
-                  Guardar token
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setToken("");
-                    setAdminToken("");
-                    toast.push("Token eliminado", "info");
-                  }}
-                >
-                  Limpiar
-                </Button>
+                {session?.authenticated ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<ShieldCheck size={13} />}
+                    loading={authBusy}
+                    onClick={() => void handleLogout()}
+                  >
+                    Cerrar sesión
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<KeyRound size={13} />}
+                    loading={authBusy}
+                    disabled={Boolean(session?.token_required) && !token.trim()}
+                    onClick={() => void handleLogin()}
+                  >
+                    Iniciar sesión
+                  </Button>
+                )}
+              </div>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className="rounded-lg border border-line bg-white/[0.015] p-3">
+                <p className="text-[10px] uppercase tracking-[0.14em] text-muted">Sesión</p>
+                <p className="mt-1 text-[11px] text-ink">
+                  {session?.authenticated
+                    ? `Activa hasta ${formatDate(session.expires_at)}`
+                    : session?.token_required
+                      ? "Token requerido por configuración"
+                      : "Modo local sin token"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-line bg-white/[0.015] p-3">
+                <p className="text-[10px] uppercase tracking-[0.14em] text-muted">CSRF</p>
+                <p className="mt-1 text-[11px] text-ink">
+                  Cabecera <code>X-CSRF-Token</code> en operaciones mutantes
+                </p>
               </div>
             </div>
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-white/[0.015] p-3">
               <Database size={14} className="mt-0.5 shrink-0 text-muted" />
               <p className="text-[10.5px] leading-relaxed text-muted">
-                El backend escucha en loopback. Si configuras <code>API_TOKEN</code>, las acciones
-                administrativas exigirán este token. Los diagnósticos exportados sustituyen
-                secretos por asteriscos.
+                El token nunca se guarda en <code>localStorage</code>: se canjea por una cookie
+                HttpOnly + SameSite=Strict. Los diagnósticos exportados sustituyen secretos por
+                asteriscos y las sesiones pueden revocarse de forma inmediata.
               </p>
             </div>
+          </Panel>
+
+          <Panel
+            title="Postura de seguridad"
+            subtitle="Límites de peticiones, sesiones y aislamiento de documentos"
+          >
+            {security.isLoading ? (
+              <SkeletonRows rows={3} />
+            ) : security.isError ? (
+              <ErrorState error={security.error} compact onRetry={() => void security.refetch()} />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-lg border border-line bg-white/[0.015] p-3">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-muted">Rate limit</p>
+                  <p className="mt-1 font-mono text-lg text-ink">
+                    {security.data?.rate_limit.buckets ?? 0}
+                    <span className="ml-1 text-[10px] text-muted">
+                      / {security.data?.rate_limit.max_keys ?? 0} claves
+                    </span>
+                  </p>
+                  <p className="text-[10px] text-muted">
+                    {security.data?.rate_limit.rejected ?? 0} rechazos ·{" "}
+                    {security.data?.rate_limit.evictions ?? 0} expulsiones
+                  </p>
+                </div>
+                <div className="rounded-lg border border-line bg-white/[0.015] p-3">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-muted">Sesiones</p>
+                  <p className="mt-1 font-mono text-lg text-ink">
+                    {security.data?.sessions.active ?? 0}
+                  </p>
+                  <p className="text-[10px] text-muted">
+                    {security.data?.sessions.revoked ?? 0} revocadas de{" "}
+                    {security.data?.sessions.total ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-line bg-white/[0.015] p-3">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-muted">Sandbox</p>
+                  <p className="mt-1 text-[11px] text-ink">
+                    {security.data?.parser_sandbox.enabled ? "Activo" : "Desactivado"}
+                  </p>
+                  <p className="text-[10px] text-muted">
+                    {security.data?.parser_sandbox.memory_limit_mb ?? 0} MB ·{" "}
+                    {security.data?.parser_sandbox.timeout_seconds ?? 0}s
+                  </p>
+                </div>
+                <div className="rounded-lg border border-line bg-white/[0.015] p-3">
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-muted">Enlace</p>
+                  <p className="mt-1 text-[11px] text-ink">
+                    {security.data?.bind.loopback_only ? "Solo loopback" : "Expuesto"}
+                  </p>
+                  <p className="text-[10px] text-muted">
+                    {security.data?.auth.token_configured ? "Token configurado" : "Modo local"}
+                  </p>
+                </div>
+              </div>
+            )}
           </Panel>
 
           <div className="panel flex flex-col items-start justify-between gap-2 p-4 sm:flex-row sm:items-center">

@@ -17,9 +17,18 @@ import type {
   ModelsResponse,
   Paginated,
   ResourceSnapshot,
+  SecurityInfo,
   SettingsResponse,
   TopicDetail,
 } from "../api/types";
+
+export function useSecurity() {
+  return useQuery({
+    queryKey: ["security"],
+    queryFn: () => api.get<SecurityInfo>("/system/security"),
+    refetchInterval: 15_000,
+  });
+}
 
 export function useHealth() {
   return useQuery({
