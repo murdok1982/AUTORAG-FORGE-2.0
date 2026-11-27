@@ -35,3 +35,26 @@
 - > 100k chunks: Qdrant en modo servidor local y 2-4 workers.
 - > 1 M chunks: sharding por colección temática y SQLite con `mmap_size`.
 - Nunca multiproceso sobre Qdrant embebido: el modo servidor es el camino soportado.
+
+---
+
+## 6. BENCHMARK DE ESCALADO — EJECUCIÓN REAL (2026-11-27)
+
+Comando:
+```bash
+cd backend && uv run python tests/performance/bench_scale.py --sizes 1000 10000 50000 100000
+```
+Entorno: Linux, 8 vCPU, ~15 GiB RAM, disco externo exFAT, Python 3.12.16, SQLite WAL + FTS5.
+
+| Chunks | Inserción (s) | BM25 p50 (ms) | BM25 p95 (ms) | BM25 máx (ms) | DB (MB) | RSS pico (MB) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1.000 | 0,13 | 3,2 | 3,67 | 4,21 | 2,3 | 46,4 |
+| 10.000 | 0,75 | 20,75 | 23,62 | 24,09 | 18,1 | 54,7 |
+| 50.000 | 4,23 | 103,3 | 104,6 | 105,9 | 88,5 | 55,7 |
+| 100.000 | 8,90 | 207,1 | 208,6 | 210,7 | 176,5 | 57,1 |
+
+Observaciones:
+- El coste de FTS5+`bm25()` es aproximadamente lineal con las coincidencias; el límite duro de 200 ms se cruza alrededor de 100k chunks en este hardware.
+- Inserción y memoria se mantienen estables; el cuello es el ranking léxico.
+- Para >250k chunks se recomienda T-072 (sharding por colección o motor léxico dedicado) antes de afirmar escalabilidad.
+- No se midieron 1M chunks ni multi-worker: **no** se declaran soportados.

@@ -105,7 +105,14 @@ Copia `.env.example` a `.env` y ajusta. Variables relevantes:
 | `AUTORAG_PORT` | `8000` | Puerto de la API y del frontend compilado |
 | `AUTORAG_STORAGE_DIR` | `storage` | Datos, DB, Qdrant, assets, backups |
 | `AUTORAG_INBOX_DIR` | `inbox` | Watcher de importación |
-| `AUTORAG_API_TOKEN` | vacío | Token admin opcional (`X-API-Token`) |
+| `AUTORAG_API_TOKEN` | vacío | Token admin opcional (`X-API-Token`); la UI lo canjea por cookie HttpOnly |
+| `AUTORAG_SESSION_TTL_MINUTES` | 480 | Duración de la sesión administrativa |
+| `AUTORAG_RATE_LIMIT_MAX_KEYS` | 10000 | Cota de memoria del rate limiter |
+| `AUTORAG_ALLOW_PUBLIC_BIND` | false | Exponer fuera de loopback (explícito, no recomendado) |
+| `PARSER_SANDBOX_ENABLED` | true | Parsers en subproceso aislado |
+| `PARSER_MEMORY_LIMIT_MB` | 3072 | Límite de memoria del parser (OCR requiere ≥3072 medido) |
+| `PARSER_TIMEOUT_SECONDS` | 300 | Timeout de parsing |
+| `MAX_PDF_PAGES` | 5000 | Límite de páginas por PDF |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Solo loopback permitido |
 | `MAX_CONCURRENT_JOBS` | `1` | Jobs simultáneos |
 | `MAX_EMBEDDING_BATCH_SIZE` | `8` | Lote de embeddings |

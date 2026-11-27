@@ -1,7 +1,7 @@
 # PROJECT SPECIFICATION (SINGLE SOURCE OF TRUTH)
 
 - **Project Name:** AutoRAG-Forge 2.0 — Local Knowledge Intelligence Platform
-- **Status:** `VERIFIED`
+- **Status:** `CONDITIONAL` — P0/P1 verificados; P2 declarados (ver TASKS.md)
 - **Target Stack:** Python 3.12 + FastAPI + SQLite/FTS5 + Qdrant local + Ollama · React 18 + TypeScript + Vite + Tailwind + Cytoscape
 - **Last Updated By:** `@architect`
 - **Operating mode:** aplicación local monooperador, bind `127.0.0.1`.
@@ -37,10 +37,11 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
 | Role | Description | Auth Required | Allowed Resources / Actions |
 | :--- | :--- | :--- | :--- |
 | `operator` | Usuario local en la misma máquina | No (loopback) | Lectura, ingesta, chat, grafo, evaluación |
-| `admin` | Operador con token configurado | `X-API-Token` = `AUTORAG_API_TOKEN` si está definido | Settings, mantenimiento, backup, borrado, reindexación |
+| `admin` | Operador autenticado | `X-API-Token` o sesión (cookie HttpOnly + CSRF) | Settings, mantenimiento, backup, borrado, reindexación, ingesta |
 | `remote` | Cualquier origen no-loopback | Bloqueado por middleware | Ninguno |
 
-- Si `AUTORAG_API_TOKEN` está vacío, los endpoints admin solo aceptan peticiones desde `127.0.0.1`/`::1`.
+- Si `AUTORAG_API_TOKEN` está vacío, los endpoints admin solo aceptan peticiones desde `127.0.0.1`/`::1` (modo local) o una sesión local.
+- Toda mutación con `Origin` externo se rechaza con 403; las sesiones expiran, rotan y se revocan.
 - Nunca se exponen endpoints de filesystem arbitrario.
 
 ---
@@ -203,3 +204,63 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
 | Cita manipulada | chunk/excerpt no coincide | Cita descartada + `invalid_citations` | `200` |
 | Rate limit | > N req/min | Bloqueo temporal con `Retry-After` | `429` |
 | Fallo BD | lock/timeout | Reintento acotado + error estructurado | `503` |
+
+---
+
+## 4. HARDENING P0/P1 — CRITERIOS ADICIONALES (2026-11-27)
+
+> Todos los AC de esta sección tienen prueba automatizada en la suite ejecutada.
+
+### Scope y SSRF
+- [x] **AC-44:** Una consulta con `scope.doc_ids=[A]` no devuelve chunks de B aunque BM25 lance una excepción y el vector store devuelva un hit de B.
+  - *Test:* `backend/tests/security/test_scope_isolation.py::test_foreign_vector_hits_are_discarded`
+- [x] **AC-45:** El fallback LIKE de `ChunkRepository.bm25` aplica el filtro de documentos.
+  - *Test:* `...::test_bm25_internal_like_fallback_respects_scope`
+- [x] **AC-46:** La expansión de vecinos descarta filas de otro documento.
+  - *Test:* `...::test_neighbor_expansion_cannot_escape_scope`
+- [x] **AC-47:** `OLLAMA_BASE_URL` rechaza `127.0.0.1.evil.com`, `localhost.evil.com`, userinfo, query, fragmento, barras invertidas y puertos inválidos.
+  - *Test:* `backend/tests/unit/test_net.py`
+- [x] **AC-48:** Exponer la API fuera de loopback exige `AUTORAG_ALLOW_PUBLIC_BIND=true`.
+  - *Test:* `...::test_settings_reject_public_bind_without_ack`
+
+### Rate limiting y sesiones
+- [x] **AC-49:** Con 500 claves y `max_keys=10`, el número de buckets nunca supera 10 y hay métricas de expulsión.
+  - *Test:* `backend/tests/unit/test_rate_limit.py::test_buckets_are_bounded_and_oldest_is_evicted`
+- [x] **AC-50:** El login emite cookie HttpOnly + SameSite=Strict y nunca devuelve el token de sesión.
+  - *Test:* `backend/tests/security/test_sessions.py::test_login_sets_httponly_strict_cookie`
+- [x] **AC-51:** Una mutación autenticada por cookie sin `X-CSRF-Token` responde 403.
+  - *Test:* `...::test_mutation_requires_csrf_when_using_cookie`
+- [x] **AC-52:** Rotar la sesión invalida el CSRF anterior.
+  - *Test:* `...::test_rotation_invalidates_previous_csrf`
+- [x] **AC-53:** Una sesión expirada o revocada responde 401 en endpoints admin.
+  - *Test:* `...::test_expired_session_is_rejected` y `test_logout_revokes_session`
+- [x] **AC-54:** Una mutación con `Origin` externo se bloquea con 403.
+  - *Test:* `...::test_cross_site_mutation_blocked_even_with_loopback`
+- [x] **AC-55:** El frontend no guarda credenciales en `localStorage`.
+  - *Test:* `frontend/src/api/__tests__/client.test.ts::never stores credentials in localStorage`
+
+### Sandbox documental
+- [x] **AC-56:** El parsing se ejecuta en subproceso aislado y el timeout mata el grupo sin dejar temporales.
+  - *Test:* `backend/tests/security/test_parser_sandbox.py`
+- [x] **AC-57:** Un documento symlink es rechazado antes de copiarse.
+  - *Test:* `backend/tests/security/test_file_security.py::test_symlink_document_is_rejected`
+- [x] **AC-58:** ZIP con traversal, cifrado, XXE, exceso de entradas, XML >4 MB o ratio anómalo se rechaza.
+  - *Test:* `backend/tests/unit/test_security_utils.py`
+
+### RAG/Evaluación/Observabilidad
+- [x] **AC-59:** Weighted RRF es determinista y el peso 0 desactiva una fuente.
+  - *Test:* `backend/tests/unit/test_retrieval_fusion.py`
+- [x] **AC-60:** Una cita con hash de fragmento alterado es inválida.
+  - *Test:* `backend/tests/unit/test_citations.py::test_chunk_hash_integrity_is_verified`
+- [x] **AC-61:** Métricas de contexto, grounding y citas se calculan por fórmula verificada.
+  - *Test:* `backend/tests/unit/test_metrics.py`
+- [x] **AC-62:** El dashboard registra histórico acotado sin secretos y `/system/history` lo devuelve.
+  - *Test:* `backend/tests/integration/test_insights.py::test_observability_history_records_aggregates`
+- [x] **AC-63:** Build, typecheck, lint, Vitest y Playwright del frontend pasan con el flujo de sesión.
+  - *Evidencia:* comandos en `.factory/ITERATION_LOG.md` y `.factory/FINAL_REPORT.md`
+
+### Pendientes explícitos (no marcados)
+- [ ] Query rewriting con LLM local.
+- [ ] Benchmark 1M chunks/multi-worker.
+- [ ] Namespace de red para parsers.
+- [ ] Actualización breaking de KaTeX 0.19.

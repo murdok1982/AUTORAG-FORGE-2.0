@@ -15,8 +15,8 @@
 | Biblioteca privada | Exfiltración | Sin red saliente (salvo Ollama loopback), sin telemetría |
 | API local | Acceso desde otra máquina/proceso | Bind 127.0.0.1, validación de Host, CORS explícito |
 | Documentos | Prompt injection | Contexto delimitado, sin herramientas, guardas y test de regresión |
-| Archivos | ZIP bomb, XXE, path traversal, parser malicioso | Magic bytes, ratio, límites, XML endurecido, nombres SHA, parser sin privilegios |
-| Citas | Alucinación/manipulación | Excerpt validado contra `chunks.content`, descarte y reporte |
+| Archivos | ZIP bomb, XXE, path traversal, parser malicioso | Magic bytes, ratio, límites, XML endurecido, nombres SHA, parser en subproceso con rlimits y timeout |
+| Citas | Alucinación/manipulación | Excerpt validado contra `chunks.content` + SHA-256 del fragmento, descarte y reporte |
 | Backups | Corrupción/pérdida | SQLite Backup API, manifiesto SHA-256, verificación, restore aislado |
 | Configuración | Exposición de secretos | `.env` ignorado, redacción de logs, diagnóstico con `***` |
 | Dependencias | Cadenas de suministro | Versiones fijadas + `pip-audit` + `npm audit` |
@@ -31,8 +31,10 @@
 - CORS solo orígenes configurados; sin credenciales; métodos/cabeceras mínimos.
 - CSP: API `default-src 'none'`; frontend `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`.
-- Rate limiting por IP + grupo con `429` y `Retry-After`.
+- Rate limiting por IP + grupo con `429`/`Retry-After`, cota de claves (`AUTORAG_RATE_LIMIT_MAX_KEYS`), barrido y expulsión controlada.
 - Token admin opcional (`X-API-Token`, comparación `secrets.compare_digest`); sin token, solo loopback.
+- Sesión administrativa con cookie HttpOnly + SameSite=Strict, CSRF de doble envío, expiración/rotación/revocación y validación de `Origin` en mutaciones.
+- Exponer fuera de loopback exige `AUTORAG_ALLOW_PUBLIC_BIND=true` (no recomendado).
 - Errores uniformes sin stack traces; el detalle interno solo va al log.
 
 ### Archivos
@@ -43,6 +45,9 @@
 - Nombres saneados; almacenamiento por SHA-256; copia inmutable 0400 (si el FS lo permite).
 - `safe_join` resuelve y verifica `is_relative_to(base)` en cada acceso.
 - Assets servidos solo si el SHA pertenece al documento y coincide con el archivo.
+- Symlinks rechazados explícitamente como documentos.
+- Parsing en subproceso aislado: `RLIMIT_AS` (3072 MB por defecto), `RLIMIT_CPU`, `RLIMIT_NOFILE`, `RLIMIT_FSIZE`, timeout 300 s, `killpg`, `HOME`/`TMPDIR` privados y limpieza garantizada.
+- PDF limitado a `MAX_PDF_PAGES=5000`.
 - Temporales con `mkstemp`; borrado tras uso.
 
 ### LLM y prompt injection
@@ -55,7 +60,8 @@
 
 ### Red / SSRF
 
-- `OLLAMA_BASE_URL` validado a loopback (`127.0.0.1`, `localhost`, `::1`) al construir Settings.
+- `OLLAMA_BASE_URL` validado con `urllib.parse` + `ipaddress`: solo loopback real; se rechazan `127.0.0.1.evil.com`, `localhost.evil.com`, credenciales embebidas, query, fragmento, barras invertidas y puertos inválidos.
+- La validación se aplica en `Settings` y de nuevo en `OllamaClient` (defensa en profundidad).
 - `httpx.AsyncClient(follow_redirects=False)`; sin endpoints que acepten URLs.
 - No se descargan recursos referenciados por documentos.
 
@@ -71,7 +77,7 @@
 
 - Markdown renderizado con `react-markdown` + `rehype-sanitize` (sin HTML crudo, sin `dangerouslySetInnerHTML`).
 - Imágenes remotas de Markdown bloqueadas (placeholder), enlaces externos con `rel="noopener noreferrer"`.
-- Token admin solo en `localStorage` del navegador (no en cookies; CSRF no aplica).
+- El token se canjea por una cookie HttpOnly; el CSRF se guarda en cookie legible del mismo origen y se exige en mutaciones. **No se usan `localStorage` ni `sessionStorage` para credenciales.**
 - Estados de error recuperables; nunca se muestran trazas internas.
 
 ## 4. Pruebas adversariales ejecutadas
@@ -92,6 +98,13 @@
 | Uploads concurrentes del mismo archivo | `test_ssrf.py` | PASS (un solo documento) |
 | Redacción de secretos | `test_log_redaction.py` | PASS |
 | Restore aislado / backup íntegro | `tests/integration/test_backup.py` | PASS |
+| Scope hermético con dos corpus | `tests/security/test_scope_isolation.py` | PASS |
+| SSRF (20+ vectores) | `tests/unit/test_net.py` | PASS |
+| Rate limiter acotado | `tests/unit/test_rate_limit.py` | PASS |
+| Sesión/CSRF/rotación/expiración | `tests/security/test_sessions.py` + `unit/test_sessions_repo.py` | PASS |
+| Sandbox de parsers y timeout | `tests/security/test_parser_sandbox.py` | PASS |
+| ZIP traversal/cifrado/XXE/XML grande/symlink | `tests/unit/test_security_utils.py` | PASS |
+| Hash de citas | `tests/unit/test_citations.py` | PASS |
 
 ## 5. Auditoría de dependencias
 
@@ -128,7 +141,7 @@ Las 4 vulnerabilidades LOW restantes afectan a plugins de Markdown (ReDoS de baj
 1. **Sin cifrado en reposo.** Usa LUKS o un volumen cifrado; `storage/` contiene la biblioteca y embeddings.
 2. **exFAT no aplica permisos POSIX.** Para datos sensibles, usa ext4 y `chmod 700`.
 3. **No exponer en red.** Si necesitas acceso remoto, usa un proxy con autenticación fuerte y TLS; el token admin no sustituye a un IdP.
-4. **Parser nativo.** Un PDF malicioso podría explotar una vulnerabilidad del parser; mantén dependencias actualizadas y ejecuta con el usuario menos privilegiado.
+4. **Parser nativo.** Un PDF malicioso podría explotar una vulnerabilidad del parser; se ejecuta en subproceso con rlimits, timeout y usuario sin privilegios, pero **sin namespace de red** (T-073). Mantén dependencias actualizadas.
 5. **Modelo local manipulable.** Las defensas reducen el riesgo, pero un LLM puede ser engañado; por eso no tiene herramientas ni capacidad de modificar datos.
 6. **Backups.** Verifica con `GET /maintenance/backups/{id}` y prueba restauraciones periódicamente.
 

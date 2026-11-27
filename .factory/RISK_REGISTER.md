@@ -23,3 +23,18 @@
 
 | R-19 | exFAT sin symlinks ni permisos POSIX | Alta | Medio | venv/Node/node_modules en ext4; `frontend/dist` copiado; limitación declarada en docs y doctor | **Mitigado y documentado** |
 | R-20 | Vulnerabilidades en dependencias de desarrollo | Media | Medio | Auditoría y upgrades breaking controlados; 0 high/critical | **Mitigado** |
+
+---
+
+## RIESGOS RESIDUALES TRAS HARDENING (2026-11-27)
+
+| ID | Riesgo | Severidad | Estado | Mitigación |
+|---|---|---|---|---|
+| R-20 | BM25 FTS5 escala lineal: ~209 ms p95 a 100k chunks | MEDIUM | Aceptado/documentado | Benchmark reproducible; sharding/motor externo en T-072 |
+| R-21 | Sandbox sin namespace de red | LOW | Aceptado | Worker sin URL/credenciales; sin APIs de red en parsers |
+| R-22 | Cookie no `Secure` sobre HTTP loopback | LOW | Aceptado | SameSite=Strict + CSRF + loopback; `Secure` automático con https |
+| R-23 | Rate limiter en memoria por proceso | LOW | Aceptado | Mono-worker soportado; métricas visibles |
+| R-24 | KaTeX 0.11–0.18 advisory LOW (prototype pollution) | LOW | Pendiente T-075 | Render con `rehype-sanitize`; actualización breaking planificada |
+| R-25 | OCR bajo 2048 MB de RLIMIT_AS se bloquea | LOW | Documentado | Default 3072 MB configurable |
+| R-26 | Sin juez semántico LLM en evaluación | MEDIUM | Declarado | Métricas léxicas explícitas; no se presentan como veredicto |
+| R-27 | Cobertura global 83% (<85% objetivo) | LOW | Declarado | Módulos críticos ≥89–98%; tests nuevos en suites |

@@ -62,3 +62,51 @@ Registro cronológico append-only. Formato: fecha · tarea · agente · archivos
 - **Comando:** `git push -u origin main`
 - **Salida real:** `* [new branch] main -> main`; rama `main` rastrea `origin/main`.
 - **Resultado:** 60/60 tareas verificadas; repositorio publicado.
+
+---
+
+## Iteración 2026-11-27 — Hardening P0/P1 (SPEC-001..009)
+
+**Estado inicial:** 182 tests PASS, cobertura 82%, sin auditoría de scope/SSRF/credenciales/sandbox.
+
+### Cambios
+1. `core/net.py` + validadores estrictos en `Settings` y `OllamaClient`.
+2. Scope: fallback léxico, fallback BM25, barrera en memoria, vecinos y evidencia GraphRAG.
+3. Rate limiter acotado con barrido/expulsión y `/system/security`.
+4. Migración 003 + sesiones (cookie HttpOnly, CSRF, rotación, revocación, Origin).
+5. Migración 004 + histórico de métricas y export ampliado.
+6. Sandbox de parsers con rlimits/timeout/limpieza + límite de páginas PDF.
+7. Weighted RRF + expansión parent-child con scope + rerank blindado.
+8. Hash de fragmento en citas.
+9. Métricas de evaluación de contexto/generación/citas.
+10. Frontend sin localStorage + panel de postura de seguridad.
+
+### Verificaciones ejecutadas
+```text
+$ cd backend && uv run ruff check .
+All checks passed!
+$ uv run mypy app
+Success: no issues found in 90 source files
+$ uv run pytest -q
+260 passed, 1 warning
+$ uv run pytest -q --cov=app
+TOTAL 83%
+$ uv run python tests/performance/bench_scale.py --sizes 1000 10000 50000 100000
+1000: p95 3.67 ms · 10000: p95 23.62 ms · 50000: p95 104.6 ms · 100000: p95 208.56 ms
+$ bash scripts/frontend.sh typecheck   # OK
+$ bash scripts/frontend.sh lint        # OK
+$ bash scripts/frontend.sh test        # 16 passed
+$ bash scripts/frontend.sh build       # built in ~4.1 s
+$ bash scripts/frontend.sh e2e         # 1 passed
+$ uv run pip-audit                     # No known vulnerabilities
+$ npm audit --audit-level=high         # 4 LOW (katex), 0 HIGH/CRITICAL
+```
+
+### Incidencias
+- `uv sync` falla en exFAT al crear `.venv`; se usa `$HOME/.local/share/autorag-forge/venv` (ADR-001).
+- `RLIMIT_AS=2048 MB` bloquea onnxruntime/OCR; default ajustado a 3072 MB tras medición.
+- El sandbox rompía un test que monkeypatcheaba el parser en proceso: la suite usa `parser_sandbox_enabled=False` y el sandbox tiene pruebas dedicadas.
+- El timeout de sandbox se calibró con OCR real (2.8 s con 3072 MB).
+
+### Riesgos abiertos
+R-20..R-27 (ver `RISK_REGISTER.md`); ninguno CRITICAL/HIGH.

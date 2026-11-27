@@ -106,3 +106,51 @@ Ready for Production Delivery: APPROVED
 ```
 
 La entrega cumple el gate de seguridad para un despliegue **local, monooperador y en loopback**. Las limitaciones anteriores deben comunicarse al operador y están documentadas en `docs/SECURITY.md`.
+
+---
+
+## 7. RE-AUDITORÍA P0/P1 — 2026-11-27 (segunda pasada)
+
+**Alcance nuevo:** retrieval con scope, validación SSRF, rate limiter, almacenamiento de credenciales, aislamiento de parsers, citas.
+
+### 7.1 Hallazgos propios y remediación
+
+| ID | Severidad | Hallazgo | Evidencia del fallo | Remediación | Estado |
+|---|---|---|---|---|---|
+| SEC-P0-01 | **CRITICAL** | El fallback léxico de `RetrievalService.retrieve()` no filtraba por `scope_ids`; una consulta restringida podía devolver contenido de otro corpus si FTS5/Qdrant fallaban. | Revisión de código + `tests/security/test_scope_isolation.py` | Fallback con `doc_id IN (...)`, `_apply_scope()` en memoria, BM25 fallback filtrado, vecinos/grafo filtrados. | **CORREGIDO** |
+| SEC-P0-02 | **HIGH** | SSRF por validación `startswith`: `http://127.0.0.1.evil.com` era aceptado como Ollama. | `app/config.py` previo | `app/core/net.py` con `urlsplit` + `ipaddress`, sin userinfo/query/fragment/backslash; doble validación en `OllamaClient`. | **CORREGIDO** |
+| SEC-P0-03 | **HIGH** | `SlidingWindowLimiter` crecía sin cota con claves IP:grupo arbitrarias (DoS de memoria). | `app/security/rate_limit.py` previo | `max_keys`, barrido periódico, expulsión de la clave más antigua, métricas. | **CORREGIDO** |
+| SEC-P0-04 | **HIGH** | Token administrativo en `localStorage` (robo vía XSS) sin CSRF ni sesión revocable. | `frontend/src/api/client.ts` previo | Cookie HttpOnly + SameSite=Strict, CSRF double-submit, rotación/revocación/expiración, validación de `Origin`. | **CORREGIDO** |
+| SEC-P0-05 | **HIGH** | Parsers de documentos no confiables ejecutados en el proceso de la API sin límites. | `pipeline/runner.py` previo | Subproceso con rlimits, timeout, killpg, temp privado, salida acotada y limpieza; límite de páginas PDF. | **CORREGIDO** |
+| SEC-P1-01 | MEDIUM | El rerank podía, en teoría, devolver IDs fuera del conjunto; no había barrera explícita. | `RetrievalService._rerank` | Solo reordena IDs presentes en `chunk_map`; barrera de scope posterior. | **CORREGIDO** |
+| SEC-P1-02 | MEDIUM | Citación sin verificación criptográfica del fragmento. | `citations.py` | `chunk_hash` + SHA-256 del contenido persistido; cita inválida si difiere. | **CORREGIDO** |
+| SEC-P1-03 | MEDIUM | Ingesta y borrado no exigían admin cuando había token configurado. | Rutas de ingesta/chat/evaluación | `require_admin` en upload/scan/reprocess/cancel/jobs/delete conversación/synthetic. | **CORREGIDO** |
+| SEC-P1-04 | LOW | Symlink en inbox podía apuntar fuera de `storage/`. | `validate_upload` | Rechazo explícito de symlinks + prueba. | **CORREGIDO** |
+
+### 7.2 Evidencia ejecutada
+
+```text
+$ cd backend && uv run pytest tests/security tests/unit/test_net.py tests/unit/test_rate_limit.py tests/unit/test_sessions_repo.py tests/unit/test_security_utils.py -q
+# 102 pruebas de seguridad/endurecimiento PASS (incluye las nuevas)
+
+$ bash scripts/frontend.sh e2e
+1 passed
+
+$ uv run pip-audit
+No known vulnerabilities found
+```
+
+`npm audit` reporta **4 vulnerabilidades LOW** en KaTeX (prototype pollution con `trust`), sin ruta de explotación en este producto porque el Markdown pasa por `rehype-sanitize` y no se permite HTML/trust del usuario. Se planifica actualización breaking (T-075).
+
+### 7.3 Veredicto de la segunda pasada
+
+```text
+CRITICAL: 0 (1 corregido)
+HIGH:     0 (4 corregidos)
+MEDIUM:   0 abiertos (3 corregidos)
+LOW:      4 advisories npm aceptados + riesgos residuales R-20..R-27
+
+Ready for Production Delivery: APPROVED (local, monooperador, loopback)
+```
+
+**Condición:** el veredicto aplica al despliegue local documentado. No autoriza exponer la API en redes no confiables ni afirmar escalado a millones de chunks.

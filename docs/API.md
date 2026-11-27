@@ -235,3 +235,22 @@ El cliente debe reemplazar el texto acumulado por `done.answer` (puede contener 
 - Rate limit por defecto: 120 req/min; upload 20/min; chat 30/min; admin 30/min.
 - Chat: pregunta ≤ 4 000 caracteres; scope ≤ 50 documentos.
 - Evaluación: ≤ 200 consultas por ejecución.
+
+## Sesión administrativa y seguridad (hardening 2026-11-27)
+
+| Método | Ruta | Auth | Descripción |
+| --- | --- | --- | --- |
+| POST | `/session/login` | token (si configurado) o loopback | Canjea token por cookies `autorag_session` (HttpOnly) y `autorag_csrf`; devuelve `csrf_token`, `expires_at`, `session_id` |
+| GET | `/session` | cookie opcional | Estado de sesión (nunca devuelve el token de sesión) |
+| POST | `/session/rotate` | cookie + `X-CSRF-Token` | Rota sesión y CSRF; invalida el anterior |
+| POST | `/session/logout` | cookie + `X-CSRF-Token` | Revoca la sesión y borra cookies |
+| POST | `/session/revoke-all` | admin | Revoca todas las sesiones salvo la actual |
+| GET | `/session/list` | admin | Sesiones activas y estadísticas |
+| GET | `/system/security` | — | Rate limit, sesiones, bind y sandbox |
+| GET | `/system/history?limit=N` | — | Histórico de métricas (retención 5000) |
+
+Reglas:
+- Las mutaciones con `Origin` externo se rechazan (403), incluso desde loopback.
+- Las mutaciones autenticadas por cookie exigen `X-CSRF-Token`; `X-API-Token` sigue válido para CLI.
+- Upload/scan/reprocess/cancel/jobs/borrado/settings/mantenimiento/backup/restore/merge/evaluación synthetic requieren admin.
+- Errores añadidos: `FORBIDDEN` (403, CSRF/Origin).

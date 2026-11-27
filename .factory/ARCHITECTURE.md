@@ -123,3 +123,55 @@ Cada etapa registra `status/attempt/checkpoint/duration/version` en `job_stages`
 - Python 3.12 vía `uv` (el sistema tiene 3.14; numerosas ruedas científicas aún no lo soportan).
 - PyMuPDF como parser PDF primario; Docling opcional si está instalado (coste >2 GB y sin GPU).
 - Node local en `tools/node` si no existe en el sistema.
+
+---
+
+## 10. HARDENING 2026-11-27 — CAMBIOS DE ARQUITECTURA
+
+### 10.1 Nuevos módulos
+```
+backend/app/core/net.py                  validación estricta de URLs loopback (anti-SSRF)
+backend/app/db/repositories/sessions.py  sesiones admin (solo hashes) + CSRF
+backend/app/api/routes/session.py        login/logout/rotate/revoke/status
+backend/app/ingestion/sandbox.py         subproceso de parsing con rlimits/timeout
+backend/app/ingestion/parser_worker.py   worker aislado (entrada/salida JSON)
+backend/app/observability/history.py     histórico local de métricas acotado
+backend/app/db/migrations/003_admin_sessions.sql
+backend/app/db/migrations/004_metric_samples.sql
+```
+
+### 10.2 Flujo de autenticación
+```
+Navegador --token--> POST /session/login
+          <-- Set-Cookie autorag_session (HttpOnly, SameSite=Strict)
+          <-- Set-Cookie autorag_csrf  (legible, mismo origen)
+Mutación --> Cookie + X-CSRF-Token --> require_admin()
+             ├─ token header válido (CLI) .......... OK
+             ├─ cookie válida + hash CSRF .......... OK
+             └─ loopback sin token (modo local) .... OK
+             + Origin permitido en TODA mutación
+```
+
+### 10.3 Flujo de parsing aislado
+```
+PipelineRunner._stage_parse
+  └─ parse_in_sandbox(fmt, ruta, settings)
+       └─ Popen(python -m app.ingestion.parser_worker, start_new_session=True)
+            ├─ setrlimit(AS, CPU, NOFILE, FSIZE)
+            ├─ parser real (PDF/EPUB/DOCX/TXT/MD + OCR)
+            └─ JSON acotado en temp privado
+       ├─ timeout → killpg(SIGKILL)
+       └─ rmtree(temp) siempre
+```
+
+### 10.4 Invariantes de recuperación
+1. El scope se resuelve a IDs de documento en SQLite.
+2. BM25 y Qdrant reciben `doc_ids`.
+3. El fallback LIKE incluye `doc_id IN (...)`.
+4. Tras la fusión se aplica `_apply_scope()` en memoria.
+5. Vecinos, GraphRAG y rerank solo pueden operar sobre `chunk_map` autorizado.
+6. Las citas se validan contra el chunk persistido y su SHA-256.
+
+### 10.5 Middleware (orden de ejecución)
+`OriginValidation → SecurityHeaders → HostValidation → RateLimit → CORS → app`.
+Las mutaciones con `Origin` no permitido se rechazan antes de tocar la lógica.

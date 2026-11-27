@@ -1,375 +1,267 @@
-# INFORME FINAL — AUTORAG-FORGE 2.0
+# FINAL REPORT — AUTORAG-FORGE 2.0
 
-- **Fecha:** 2026-11-27
-- **Versión:** 2.0.0
-- **Repositorio:** <https://github.com/murdok1982/AUTORAG-FORGE-2.0>
-- **Modo de ejecución verificado:** Linux nativo, 8 vCPU, 15 GiB RAM, sin GPU, sin Ollama instalado, volumen exFAT.
-- **Estado:** `READY` con limitaciones de hardware/modelo declaradas.
+**Fecha:** 2026-11-27
+**Rama de trabajo:** `hardening/security-p0-p1`
+**Alcance de esta iteración:** hardening P0/P1 (SPEC-001..SPEC-009), verificación integral y documentación.
+**Veredicto:** `CONDITIONAL — APROBADO PARA DESPLIEGUE LOCAL MONOOPERADOR`
+
+> Etiquetas usadas: **IMPLEMENTED** (código), **TESTED** (prueba automatizada), **VERIFIED** (evidencia ejecutada), **PENDING**, **BLOCKED**.
+> No se declara soporte de escenarios no medidos.
 
 ---
 
 ## 1. Resumen ejecutivo
 
-AutoRAG-Forge 2.0 está implementado como una plataforma local de inteligencia documental: ingesta persistente de seis formatos, indexación híbrida (SQLite/FTS5 + Qdrant), grafo de conocimiento con procedencia, RAG con citas verificables, análisis de contradicciones, evaluación RAG, frontend de siete vistas y backup/restore probado.
+Se auditó el repositorio y se corrigieron cinco riesgos P0 reales: fuga de scope en el fallback de recuperación, SSRF por validación con prefijos, rate limiter sin cota de memoria, credenciales administrativas en `localStorage` y parsing de documentos no confiables en el proceso de la API. Se añadieron sesiones con cookie HttpOnly/CSRF, sandbox de parsers con límites POSIX, Weighted RRF con expansión de vecinos, verificación criptográfica de citas, métricas ampliadas de evaluación, histórico de observabilidad y una UI de postura de seguridad.
 
-**Evidencia global:**
-
-- **182 tests backend PASS**, 0 fallos, cobertura **82%** (6 052 statements).
-- **13 tests frontend Vitest PASS**.
-- **1 flujo E2E Playwright PASS** (ingesta → biblioteca → visor → chat con citas → grafo → índice → control).
-- `ruff` y `mypy` limpios; `tsc --noEmit` y ESLint limpios; build de producción OK.
-- `pip-audit`: **0 vulnerabilidades**. `npm audit`: **0 high / 0 critical**, 4 low aceptadas.
-- Rendimiento medido: PDF de 3 páginas procesado en **0.42 s**; BM25 p95 **1.48 ms**; RAG extractivo p95 **15.37 ms**.
-- Backup consistente + restore aislado verificado con documentos, chunks y grafo.
-
-**Limitación principal:** el entorno de referencia no tiene Ollama ni GPU. El sistema opera en modo `hash-512-v1` + respuesta extractiva, declarado en health y en cada respuesta. Los clientes, versionado y reindexado a Ollama están implementados y probados.
+La suite backend pasa de 182 a **260 pruebas** (0 fallos), el frontend suma **16 pruebas Vitest** y el E2E Playwright pasa. `pip-audit` no reporta vulnerabilidades; `npm audit` deja 4 advisories LOW en KaTeX sin ruta de explotación en este uso. La cobertura global es **83%** (objetivo 85%), con módulos críticos entre 82% y 98%; se declara la brecha.
 
 ---
 
-## 2. Arquitectura implementada
+## 2. Arquitectura final
 
-Monolito modular con seis motores y un único proceso propietario de Qdrant embebido.
+Monolito modular local sin Docker:
 
-```text
-Frontend React 18 + TS + Vite + Tailwind + Cytoscape
-        │ REST / SSE / WS
-        ▼
-FastAPI /api/v1  (CSP, CORS, rate limit, Host, token admin)
-        │
-ServiceContainer ── IngestionService · RagService · EvaluationService · BackupService · Worker
-        │
-        ├── SQLite WAL + FTS5  (fuente de verdad)
-        ├── Qdrant local       (índice reconstruible, colecciones versionadas)
-        ├── NetworkX           (representación de análisis reconstruible)
-        └── Ollama localhost   (chat / embeddings / VLM, opcional)
+```
+React 18 + TS + Vite ──HTTP──> FastAPI (127.0.0.1)
+                                  │
+   ┌──────────────────────────────┼──────────────────────────────┐
+   │                              │                              │
+INGESTIÓN (sandbox subprocess)  INDEXACIÓN (SQLite+FTS5+Qdrant)  GRAFO (NetworkX)
+   │                              │                              │
+   └──────────────┬───────────────┴──────────────┬───────────────┘
+                  │                              │
+             REASONING (BM25+vector+RRF+GraphRAG+citas)
+                  │
+             EVALUACIÓN (métricas deterministas)
+                  │
+             ORQUESTADOR (cola SQLite, leases, worker)
 ```
 
-- Contratos tipados en `app/contracts.py`; routers sin lógica de motor.
-- Cola SQLite con leases, heartbeats, checkpoints, DLQ y cancelación.
-- Outbox transaccional para consistencia SQLite↔Qdrant.
-- Versionado de parser, chunking, embeddings y colección (`index_versions`).
-- Degradación real y declarada si falta Ollama, OCR, VLM, Qdrant o reranker.
-
-Detalle: [`.factory/ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md), [`.factory/DECISIONS.md`](DECISIONS.md).
+Nuevos componentes: `core/net.py`, `ingestion/sandbox.py`, `ingestion/parser_worker.py`, `db/repositories/sessions.py`, `api/routes/session.py`, `observability/history.py`, migraciones 003/004.
 
 ---
 
-## 3. Módulos terminados
+## 3. Bugs detectados
 
-| Módulo | Estado | Evidencia |
-|---|---|---|
-| Ingestión (6 formatos + OCR + assets) | ✅ | `tests/e2e/test_formats.py` (7 casos) |
-| Validación y seguridad de archivos | ✅ | `tests/security/test_file_security.py` (8) |
-| Chunking semántico con procedencia | ✅ | `tests/unit/test_chunking.py` (8) |
-| Indexación SQLite/FTS5 + Qdrant + outbox | ✅ | `tests/integration/test_indexing.py` (6) |
-| Cola persistente, leases, DLQ, reanudación | ✅ | `tests/integration/test_queue.py` (6) |
-| Grafo, resolución, comunidades, crosslinks | ✅ | `test_graph.py`, `test_entity_resolution.py`, `test_crosslink.py` |
-| RAG híbrido, GraphRAG, contradicciones, SSE | ✅ | `test_rag.py`, `test_chat_stream.py` |
-| Citas verificables / anti-manipulación | ✅ | `test_citations.py`, `test_citation_tampering.py` |
-| Evaluación RAG y benchmarks | ✅ | `test_metrics.py`, `test_evaluation.py` |
-| Frontend 7 vistas + detalle | ✅ | Vitest + Playwright E2E |
-| Backup/restore y operaciones | ✅ | `test_backup.py`, `doctor.sh`, scripts |
-| Seguridad y auditoría | ✅ | `tests/security/*`, `SECURITY_AUDIT.md` |
+| ID | Descripción | Severidad | Estado |
+|---|---|---|---|
+| BUG-01 | Fallback LIKE de retrieval ignoraba `scope_ids` | CRITICAL | Corregido |
+| BUG-02 | Fallback LIKE interno de BM25 ignoraba `doc_ids` | HIGH | Corregido |
+| BUG-03 | Rerank sin barrera explícita de IDs permitidos | MEDIUM | Corregido |
+| BUG-04 | Evidencia GraphRAG podía citar documentos fuera de scope | MEDIUM | Corregido |
+| BUG-05 | Ingesta/borrado sin `require_admin` con token configurado | MEDIUM | Corregido |
+| BUG-06 | Symlink en inbox podía apuntar fuera de storage | LOW | Corregido |
+| BUG-07 | `uv sync` en exFAT (documentado, workaround en `$HOME`) | LOW | Mitigado |
 
 ---
 
-## 4. Funcionalidades verificadas
+## 4. Vulnerabilidades detectadas
 
-1. Importar PDF digital, PDF escaneado (OCR), EPUB, DOCX, TXT y Markdown.
-2. Detectar duplicados por SHA-256 y conservar copia inmutable.
-3. Rechazar path traversal, ZIP bomb, XXE, magic bytes incorrectos y tamaño excesivo.
-4. Reanudar un job interrumpido sin repetir etapas completadas.
-5. Recuperar leases vencidos, reintentar y enviar a DLQ tras el límite.
-6. Cancelar de forma cooperativa.
-7. Buscar con BM25, búsqueda vectorial y fusión RRF determinista.
-8. Consultar con GraphRAG y expandir entidades 1–2 saltos.
-9. Analizar contradicciones/matizaciones con evidencia A/B.
-10. Generar respuestas con citas `CIT-XXX` revalidadas.
-11. Detectar y descartar citas manipuladas o inventadas.
-12. Persistir conversaciones, mensajes y citas.
-13. Emitir SSE con `retrieval`, `tokens`, `citations`, `done`.
-14. Construir entidades, relaciones, claims y comunidades persistentes.
-15. Fusionar entidades y revertir la fusión con restauración de procedencia.
-16. Generar resúmenes ejecutivos/capítulo, glosario, temas y dossier.
-17. Ejecutar benchmarks con métricas reproducibles y comparables.
-18. Exportar diagnósticos ZIP sin secretos.
-19. Crear backups consistentes y restaurarlos en directorio aislado.
-20. Operar sin Ollama y sin VLM, declarando la degradación.
-21. Visualizar grafo, biblioteca, visor, chat, índice maestro, evaluación y control.
-22. Servir el frontend compilado desde FastAPI con CSP.
+| ID | Vulnerabilidad | Severidad | Estado |
+|---|---|---|---|
+| VULN-01 | Scope bypass en recuperación híbrida | CRITICAL | Corregida |
+| VULN-02 | SSRF por `startswith` (`127.0.0.1.evil.com`) | HIGH | Corregida |
+| VULN-03 | Crecimiento ilimitado del rate limiter (DoS memoria) | HIGH | Corregida |
+| VULN-04 | Token admin en `localStorage` + ausencia de CSRF | HIGH | Corregida |
+| VULN-05 | Parsers sin aislamiento de recursos | HIGH | Corregida |
+| VULN-06 | Citación sin hash de fragmento | MEDIUM | Corregida |
+| VULN-07 | KaTeX prototype pollution (advisory) | LOW | Aceptada (T-075) |
+| VULN-08 | Sandbox sin namespace de red | LOW | Aceptada/documentada |
 
 ---
 
-## 5. Dependencias instaladas (verificadas)
+## 5. Vulnerabilidades corregidas — evidencia
 
-**Backend (Python 3.12.16, venv `uv`):**
+- Scope: `tests/security/test_scope_isolation.py` (5 casos, dos corpus, BM25/Qdrant/fallback/vecinos).
+- SSRF: `tests/unit/test_net.py` (20+ vectores) + `tests/security/test_ssrf.py`.
+- Rate limit: `tests/unit/test_rate_limit.py` (cota, expulsión, barrido).
+- Sesiones/CSRF: `tests/security/test_sessions.py` + `tests/unit/test_sessions_repo.py`.
+- Sandbox: `tests/security/test_parser_sandbox.py` + E2E.
+- Archivos: `tests/unit/test_security_utils.py` + `tests/security/test_file_security.py`.
 
-| Paquete | Versión |
+---
+
+## 6. Mejoras implementadas
+
+1. Weighted RRF (`RAG_BM25_WEIGHT`, `RAG_VECTOR_WEIGHT`) determinista.
+2. Expansión parent-child/vecinos con presupuesto de 6000 tokens y scope.
+3. Rerank que solo reordena; nunca añade evidencia.
+4. Verificación SHA-256 del fragmento citado.
+5. Métricas de contexto (`context_precision/recall/relevance`), generación (`answer_relevancy`, `groundedness`, `faithfulness`) y citas (`precision/recall/coverage`).
+6. Histórico local de métricas con retención 5000 y export sin secretos.
+7. Sandbox de parsers con `RLIMIT_AS/CPU/NOFILE/FSIZE`, timeout y limpieza.
+8. Límite de páginas PDF (`MAX_PDF_PAGES=5000`).
+9. Endpoint `/system/security` y panel “Postura de seguridad”.
+10. Rate limiter con métricas y grupos `login/upload/chat/admin/read`.
+
+---
+
+## 7. Nuevas funcionalidades
+
+- Login/logout/rotación/revocación de sesión administrativa.
+- CSRF de doble envío y validación de `Origin`.
+- Sesiones con expiración configurable (`AUTORAG_SESSION_TTL_MINUTES`).
+- Histórico de métricas y export ampliado.
+- Benchmark de escalado reproducible.
+
+---
+
+## 8. Cambios de base de datos
+
+- `003_admin_sessions.sql`: tabla `admin_sessions` + índices (solo hashes).
+- `004_metric_samples.sql`: tabla `metric_samples` + índice temporal.
+- Sin cambios destructivos en tablas existentes.
+- Verificado: migraciones idempotentes con checksum; `PRAGMA integrity_check=ok`.
+
+---
+
+## 9. Cambios de API
+
+- `POST /api/v1/session/login`, `GET /session`, `POST /session/rotate`, `POST /session/logout`, `POST /session/revoke-all`, `GET /session/list`.
+- `GET /api/v1/system/security`, `GET /api/v1/system/history`.
+- `require_admin` añadido a ingesta/escaneo/reproceso/cancelación/jobs, borrado de conversación y evaluación synthetic.
+- `Citation` incluye `chunk_hash`.
+- `POST /system/export-diagnostics` incluye `history.json` y `security.json`.
+
+---
+
+## 10. Cambios frontend
+
+- `api/client.ts`: sesión con cookies, CSRF solo en mutaciones, `credentials: same-origin`, sin `localStorage`.
+- `SystemPage`: login/logout, estado de sesión, panel de seguridad (rate limit, sesiones, sandbox, bind) con loading/error.
+- Tests Vitest del cliente y de estados.
+- Build y E2E verificados.
+
+---
+
+## 11. Resultados de pruebas
+
+```text
+Backend:   260 passed, 1 warning (Starlette/httpx deprecation), 0 failed
+Security:  102 pruebas de endurecimiento PASS
+Frontend:  16 passed (5 archivos)
+E2E:       1 passed (flujo completo)
+Ruff:      All checks passed
+Mypy:      Success: no issues found in 90 source files
+TSC:       OK
+ESLint:    OK (0 warnings)
+Build:     ~4.1 s
+```
+
+---
+
+## 12. Cobertura
+
+| Módulo | Cobertura |
 |---|---|
-| fastapi | 0.165.0 |
-| uvicorn | 0.54.0 |
-| pydantic | 2.14.4 |
-| qdrant-client | 1.20.0 |
-| pymupdf | 1.28.2 |
-| rapidocr-onnxruntime | 1.4.4 |
-| networkx | 3.7 |
-| pillow | 13.0.0 |
-| numpy | 2.5.5 |
-| ebooklib | 0.21 |
-| python-docx | 1.2.0 |
-| watchdog | 6.0.0 |
-| httpx | 0.29.0 |
-| pytest | 9.2.0 |
-| ruff | 0.17.6 |
-| mypy | 1.20.2 |
+| Global backend | **83%** |
+| `rag/retrieval.py` | 90% |
+| `security/rate_limit.py` | 98% |
+| `core/net.py` | 89% |
+| `db/repositories/sessions.py` | 97% |
+| `core/security.py` | 89% |
+| `ingestion/sandbox.py` | 86% |
+| `rag/citations.py` | 82% |
 
-**Frontend:** React 18, TypeScript 5.6, Vite 7.3.8, Tailwind 3.4, TanStack Query 5, React Router 7.18.7, Cytoscape 3.30, react-markdown 9, remark-gfm/math, rehype-katex/sanitize, KaTeX, Vitest 5.1.2, Playwright 1.49, Node v26.13.1.
-
-Sin Docker, sin contenedores, sin APIs comerciales de IA, sin telemetría.
+**Brecha declarada:** objetivo global ≥85% no alcanzado (83%). No se rebajaron pruebas ni se excluyeron módulos para inflar la métrica; `parser_worker.py` aparece al 0% porque se ejecuta en subproceso (su comportamiento se valida en `test_parser_sandbox.py`).
 
 ---
 
-## 6. Modelos locales detectados
+## 13. Auditoría de dependencias
 
-```json
-{
-  "ollama": { "available": false, "base_url": "http://127.0.0.1:9" },
-  "installed": [],
-  "active_embeddings": {
-    "version": "hash-512-v1",
-    "backend": "hash",
-    "dim": 512,
-    "fallback": true
-  },
-  "ocr": "rapidocr-onnxruntime 1.4.4",
-  "vlm": "no disponible",
-  "reranker": "heurístico de cobertura"
-}
-```
-
-- `qwen2.5:14b`, `bge-m3`, `qwen2.5vl:7b` y `BAAI/bge-reranker-v2-m3` están configurados como preferentes y se descubren dinámicamente si se instalan.
-- No se presupone ningún modelo; el health y la UI muestran el estado real.
-- Con Ollama instalado: `Descubrir` → seleccionar → guardar → reindexar embeddings.
+- `pip-audit`: **No known vulnerabilities found**.
+- `npm audit --audit-level=high`: **4 LOW** (KaTeX 0.11–0.18 prototype pollution). Sin HIGH/CRITICAL. La actualización a 0.19 es breaking y queda como T-075.
 
 ---
 
-## 7. Resultados de tests
+## 14. Benchmarks
 
-```text
-$ cd backend && uv run pytest -q
-........................................................................ [ 39%]
-........................................................................ [ 79%]
-......................................                                   [100%]
-182 passed, 1 warning in 28.41s
+Medición real (Linux, 8 vCPU, ~15 GiB RAM, exFAT, SQLite WAL+FTS5):
 
-$ uv run ruff check app tests
-All checks passed!
+| Chunks | Inserción | BM25 p95 | DB | RSS pico |
+|---:|---:|---:|---:|---:|
+| 1.000 | 0,13 s | 3,67 ms | 2,3 MB | 46 MB |
+| 10.000 | 0,75 s | 23,62 ms | 18,1 MB | 55 MB |
+| 50.000 | 4,23 s | 104,6 ms | 88,5 MB | 56 MB |
+| 100.000 | 8,90 s | 208,6 ms | 176,5 MB | 57 MB |
 
-$ uv run mypy app
-Success: no issues found in 84 source files
-
-$ bash scripts/frontend.sh typecheck
-> tsc --noEmit          # sin errores
-$ bash scripts/frontend.sh lint
-> eslint . --max-warnings=0   # sin errores
-$ bash scripts/frontend.sh test
-Test Files  4 passed (4)
-     Tests  13 passed (13)
-$ bash scripts/frontend.sh build
-✓ built in 5.42s
-$ bash scripts/frontend.sh e2e
-✓ 1 e2e/flow.spec.ts › flujo completo (4.3s)
-1 passed
-```
+Límite declarado: FTS5+BM25 es lineal con las coincidencias; a 100k chunks se cruza el presupuesto de 200 ms. Para >250k se requiere T-072. **No se midió 1M chunks ni multi-worker.**
 
 ---
 
-## 8. Cobertura de código
+## 15. Evidencias
 
-```text
-TOTAL   6052 statements   1072 missed   82%
-```
-
-Mayor cobertura en motores críticos: chunking 98%, runner 93%, recursos 94%, rate limit 93%, schemas 91%, parsers 76–80%, grafo/RAG 80–88%.
-
-`pytest --cov=app --cov-report=term` ejecutado el 2026-11-27 con 182 tests.
+- Rama `hardening/security-p0-p1`, commits atómicos.
+- `.factory/ITERATION_LOG.md` con comandos y salidas.
+- Suites nuevas listadas en `.factory/TEST_STRATEGY.md`.
+- Benchmark reproducible: `backend/tests/performance/bench_scale.py`.
 
 ---
 
-## 9. Resultados de seguridad
+## 16. Limitaciones
 
-```text
-$ uv run pip-audit
-No known vulnerabilities found
-
-$ npm audit --audit-level=high
-# 0 critical, 0 high; 4 low (remark-math / katex ReDoS)
-```
-
-| ID | Severidad | Estado |
-|---|---|---|
-| SEC-AUD-001 tinypool/vitest RCE | HIGH | Corregido → vitest 5.1.2 |
-| SEC-AUD-002 Pillow CVEs | HIGH | Corregido → 13.0.0 |
-| SEC-AUD-003 react-router open redirect | MEDIUM | Corregido → 7.18.7 |
-| SEC-AUD-004 pytest PYSEC | MEDIUM | Corregido → 9.2.0 |
-| SEC-AUD-005 ReDoS plugins Markdown | LOW | Aceptado (local/saneado) |
-| SEC-AUD-006 parser PDF nativo | INFO | Aceptado (usuario sin privilegios) |
-
-Pruebas adversariales PASS: path traversal, magic bytes, ZIP bomb, XXE, prompt injection, FTS injection, citas manipuladas, Host externo, CORS, CSP, rate limit, token admin, uploads concurrentes, fuga de logs, backup manipulado, restore traversal, XSS en Markdown.
-
-**Veredicto:** 0 CRITICAL / 0 HIGH. `Ready for Production Delivery: APPROVED` (local, loopback, monooperador). Detalle: [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) y [`docs/SECURITY.md`](../docs/SECURITY.md).
+1. Despliegue local monooperador; sin autenticación multiusuario/OAuth.
+2. Cookie no `Secure` sobre HTTP loopback (se activa con https).
+3. Sandbox sin namespace de red; el worker no recibe URLs ni credenciales.
+4. OCR requiere ≥3072 MB de RLIMIT_AS (medido); configurable.
+5. Evaluación de generación con heurísticas léxicas, no juez semántico.
+6. BM25 no escala a millones de chunks sin sharding/motor externo.
+7. Qdrant embebido no soporta multi-proceso; el modo servidor queda fuera del alcance.
+8. exFAT no aplica permisos POSIX (chmod best-effort).
 
 ---
 
-## 10. Resultados de rendimiento
+## 17. Riesgos pendientes
 
-Medición real en el entorno de referencia (8 vCPU, 15 GiB RAM, sin GPU, exFAT):
-
-| Operación | Mediana | p95 | Máximo |
-|---|---:|---:|---:|
-| Ingesta PDF 3 páginas (pipeline completo, hash) | 0.42 s | — | — |
-| BM25 (top-40) | 1.10 ms | 1.48 ms | 2.58 ms |
-| Búsqueda vectorial + embedding de consulta | 0.60 ms | 0.99 ms | 1.66 ms |
-| RRF con 1 000 candidatos | 0.14 ms | 0.31 ms | 0.61 ms |
-| Consulta RAG extractiva | 14.75 ms | 15.37 ms | 16.28 ms |
-| `/system/health` | 12.29 ms | 12.91 ms | 13.20 ms |
-
-Umbrales de `tests/performance/test_perf_smoke.py`: ingesta < 120 s, BM25 < 200 ms, vector < 300 ms, RAG < 3 s, memoria pico < 800 MB. Todos PASS.
-
-Con Ollama, la latencia de generación depende del modelo y del hardware; no se presentan cifras inventadas.
+Ver `RISK_REGISTER.md` R-20..R-27. Ninguno CRITICAL/HIGH. Los MEDIUM son el escalado léxico (R-20) y la ausencia de juez semántico (R-26); ambos declarados y con plan.
 
 ---
 
-## 11. Estado de SQLite y Qdrant
-
-- `storage/app.db`: WAL, foreign keys, `integrity_check=ok`.
-- Migraciones aplicadas: `001_init`, `002_entity_merges`.
-- FTS5 sincronizado por triggers.
-- Qdrant local operativo en `storage/qdrant_db`; colección `chunks_hash-512-v1`; puntos deterministas UUIDv5.
-- Outbox sin pendientes tras el pipeline; reconciliación verificada.
-- Colecciones versionadas por modelo/dimensión; activación y rollback probados.
-
-```text
-GET /api/v1/system/integrity
-{
-  "database": "ok",
-  "chunks_sqlite": N,
-  "chunks_fts": N,
-  "chunks_qdrant": N,
-  "documents_ready_without_chunks": 0,
-  "outbox": {"pending_total": 0},
-  "consistent": true
-}
-```
-
----
-
-## 12. Backup y restauración
-
-- `POST /maintenance/backup`: pausa la cola, `sqlite3.backup()`, checkpoint, `journal_mode=DELETE` en la copia, library/assets, snapshot Qdrant JSONL, manifiesto SHA-256, verificación.
-- `POST /maintenance/restore`: solo en `storage/backups/restore/<nombre>`; valida hashes e integridad; reproduce documentos/chunks/grafo; informe `restore-report.json`.
-- Pruebas: `tests/integration/test_backup.py` (5 casos): manifiesto, verificación, restore aislado, rechazo de traversal, detección de archivo manipulado.
-- Resultado real: `verified: true`, `sqlite_integrity: ok`, documentos/chunks coinciden con el manifiesto, `vector_points > 0`.
-- Limitación: los vectores se restauran como snapshot lógico; se reconstruyen con reindexado.
-
----
-
-## 13. Limitaciones conocidas
-
-1. **Sin Ollama/GPU en el entorno de referencia.** Modo hash + extractivo; declarado en health, UI y respuestas.
-2. **VRAM no detectable** sin `nvidia-smi`; perfiles CPU y `vram_detectable=false`.
-3. **exFAT** no soporta symlinks ni permisos POSIX; venv/Node/node_modules en ext4 y limitación documentada.
-4. **Sin cifrado en reposo**; se recomienda LUKS/ext4 para datos sensibles.
-5. **Docling no instalado**; PyMuPDF es el parser primario (ADR-003).
-6. **Restauración de vectores** vía snapshot lógico + reindexado.
-7. **Un solo proceso** para Qdrant embebido; escalado a Qdrant server documentado.
-8. **No multiusuario**; no exponer en red sin proxy autenticado.
-9. **4 vulnerabilidades LOW** en plugins Markdown (ReDoS local), aceptadas y documentadas.
-
-Ninguna de estas limitaciones se oculta: están en health, README, SECURITY_AUDIT y esta sección.
-
----
-
-## 14. Instrucciones de instalación
+## 18. Instalación
 
 ```bash
 git clone https://github.com/murdok1982/AUTORAG-FORGE-2.0.git
 cd AUTORAG-FORGE-2.0
+make install                 # uv sync + npm + directorios
+cp .env.example .env         # opcional; revisar AUTORAG_API_TOKEN
+./scripts/doctor.sh
+./scripts/start.sh           # API 127.0.0.1:8000 + frontend compilado
+./scripts/status.sh
+```
+
+Requisitos: Linux, Python 3.12 vía `uv`, Node LTS (local en `$HOME/.local/share/autorag-forge`), Ollama opcional en 127.0.0.1:11434. Sin Docker.
+
+---
+
+## 19. Actualización
+
+```bash
+git pull
 make install
+./scripts/stop.sh && ./scripts/start.sh
+./scripts/doctor.sh
 ```
 
-`make install`:
-
-1. Comprueba `uv` (instalación: `curl -LsSf https://astral.sh/uv/install.sh | sh`).
-2. Crea `storage/` e `inbox/`.
-3. Copia `.env.example` → `.env`.
-4. `uv sync` con Python 3.12.
-5. Instala Node LTS local si falta.
-6. Instala y compila el frontend.
-7. Ejecuta `doctor.sh`.
-
-Opcional (recomendado para IA generativa):
-
-```bash
-ollama pull bge-m3
-ollama pull qwen2.5:14b
-```
-
-Detalle y resolución de problemas: [`docs/INSTALLATION.md`](../docs/INSTALLATION.md).
+Las migraciones 003/004 son aditivas. Antes de actualizar en producción local: `./scripts/backup.sh`. Para revertir: `git revert` + restore del backup.
 
 ---
 
-## 15. Instrucciones de arranque
+## 20. Veredicto final
 
-```bash
-./scripts/start.sh     # API + frontend en http://127.0.0.1:8000
-./scripts/status.sh    # estado de motores
-./scripts/stop.sh      # parada limpia
+```text
+IMPLEMENTED: SPEC-001..SPEC-006, SPEC-008, SPEC-009
+TESTED:      todas las suites anteriores
+VERIFIED:    backend 260 PASS · frontend 16 PASS · E2E 1 PASS · ruff/mypy/tsc/eslint OK
+PENDING:     query rewriting LLM (T-071) · sharding léxico (T-072) ·
+             namespace de red (T-073) · benchmark 1M (T-074) · KaTeX 0.19 (T-075)
+BLOCKED:     ninguno
+
+CRITICAL: 0 · HIGH: 0 · MEDIUM abiertos: 0 de seguridad
+Cobertura: 83% (objetivo 85%; brecha declarada)
+
+Ready for Production Delivery: APPROVED con condición
+Condición: despliegue local, monooperador, loopback y aceptación de R-20/R-26.
 ```
 
-Desarrollo:
-
-```bash
-make dev             # API con recarga
-make frontend-dev    # Vite en 127.0.0.1:5173 (proxy /api)
-```
-
-Comprobación rápida:
-
-```bash
-curl -s http://127.0.0.1:8000/api/v1/system/health | jq
-```
-
----
-
-## 16. Instrucciones de mantenimiento
-
-```bash
-./scripts/doctor.sh --json          # diagnóstico
-./scripts/backup.sh                 # backup consistente + verificación
-./scripts/restore.sh <backup_id>    # restore aislado
-./scripts/update.sh                 # actualización + build + verificación
-./scripts/uninstall.sh [--purge-data --yes]
-```
-
-Desde **Control → Mantenimiento**: reconciliar índices, reindexar corpus, reconstruir grafo, compactar SQLite, exportar diagnósticos. Antes de cambiar embeddings, crear backup y reindexar. Nunca ejecutar dos procesos sobre el mismo `storage/qdrant_db`.
-
-Operación detallada: [`docs/OPERATIONS.md`](../docs/OPERATIONS.md).
-
----
-
-## 17. Publicación
-
-- Remoto: `https://github.com/murdok1982/AUTORAG-FORGE-2.0`
-- Comando ejecutado: `git push -u origin main`
-- Resultado real: `* [new branch] main -> main` y rama `main` configurada para rastrear `origin/main`.
-- El repositorio incluye código, contratos `.factory/`, documentación, capturas y scripts; **excluye** `storage/`, `inbox/`, `.env`, modelos y documentos de usuario.
-- Verificación: `git ls-remote origin main` devuelve el commit de `main`.
-
----
-
-## 18. Conclusión
-
-La plataforma cumple la Definition of Done funcional y verificable para un entorno local monooperador, con la salvedad explícita de las capacidades dependientes de Ollama/GPU que el hardware de referencia no ofrece. No se han inventado métricas ni verificaciones: cada afirmación de este informe tiene un comando, un test o una salida real asociada.
-
-**AutoRAG-Forge 2.0 — soberanía documental con evidencia trazable.**
+No se autoriza exponer la API en redes no confiables ni presentar este informe como validación de escalado a millones de documentos.

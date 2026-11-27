@@ -75,3 +75,28 @@
 **Contexto:** copiar los archivos de Qdrant embebido con el cliente activo puede ser inconsistente.
 **Decisión:** el backup conserva SQLite (Backup API), documentos, assets y un JSONL de puntos (id/vector/payload). La restauración reproduce documentos/chunks/grafo y permite reindexar los vectores.
 **Consecuencia:** backups verificables y restore aislado seguro; el reindexado es explícito y trazable.
+
+## ADR-010 — Sesión administrativa con cookie HttpOnly en lugar de localStorage
+**Contexto:** el token en `localStorage` es accesible a cualquier XSS y no es revocable.
+**Decisión:** canjear el token por una sesión opaca guardada como hash, cookie HttpOnly + SameSite=Strict y CSRF de doble envío con cookie legible. Validar `Origin` en mutaciones. Mantener `X-API-Token` para CLI.
+**Consecuencia:** la UI no persiste credenciales; requiere login por sesión. En HTTP loopback la cookie no es `Secure` (documentado); con https se activa automáticamente.
+
+## ADR-011 — SSRF mediante parser de URL + ipaddress
+**Contexto:** `startswith` aceptaba `127.0.0.1.evil.com`.
+**Decisión:** `parse_loopback_url` valida esquema, credenciales, query, fragmento, barras invertidas, host loopback real con `ipaddress` y rango de puerto; Settings y OllamaClient lo aplican (defensa en profundidad).
+**Consecuencia:** solo hosts loopback literales; no se aceptan nombres DNS locales que resuelvan a loopback (p. ej. `ollama.local`). Es una restricción deliberada.
+
+## ADR-012 — Parsers en subproceso con rlimits POSIX
+**Contexto:** parsers nativos procesan entradas hostiles; un cuelgue bloquea el worker.
+**Decisión:** worker independiente (`python -m app.ingestion.parser_worker`) con RLIMIT_AS/CPU/NOFILE/FSIZE, timeout del padre y `killpg`; resultado JSON en temp privado. Sandbox activado por defecto y configurable.
+**Consecuencia:** ~0,4 s de overhead por documento y memoria mínima de 3072 MB para OCR; no hay namespace de red (declarado).
+
+## ADR-013 — Rate limiter acotado con expulsión
+**Contexto:** el diccionario de buckets crecía sin límite.
+**Decisión:** `max_keys` configurable, barrido cada 256 llamadas y expulsión de la clave más antigua al alcanzar la cota; métricas expuestas.
+**Consecuencia:** con >10k claves activas se pierde el conteo de las más antiguas (trade-off explícito) pero la memoria queda acotada.
+
+## ADR-014 — Métricas de evaluación léxicas, no juez LLM
+**Contexto:** no hay API comercial ni presupuesto para un juez; inventar puntuaciones violaría el principio de evidencia.
+**Decisión:** implementar fórmulas deterministas (context, groundedness, faithfulness, citas) documentadas como heurísticas; no presentar un LLM como juez.
+**Consecuencia:** comparaciones reproducibles y baratas; requieren validación humana para conclusiones semánticas.

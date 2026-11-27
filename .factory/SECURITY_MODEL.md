@@ -68,3 +68,25 @@ Fuera de alcance: atacante con control del usuario del SO o acceso físico (la a
 3. Restaurar backup verificado en directorio aislado.
 4. Rotar token admin; revisar `audit_log`.
 5. Documentar en `.factory/SECURITY_AUDIT.md` y `ITERATION_LOG.md`.
+
+---
+
+## 8. MODELO DE SESIÓN Y CSRF (2026-11-27)
+
+- **Credencial de sesión:** 32 bytes aleatorios (`secrets.token_urlsafe`), almacenada solo como SHA-256.
+- **Cookie:** `autorag_session`, `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` automático en https, `Max-Age` configurable (480 min por defecto).
+- **CSRF:** token independiente de 32 bytes en cookie legible `autorag_csrf`; el servidor guarda su hash; se exige `X-CSRF-Token` en POST/PATCH/DELETE autenticados por cookie.
+- **Origin:** toda mutación con cabecera `Origin` debe pertenecer a `AUTORAG_CORS_ORIGINS` o a los orígenes loopback del puerto configurado. Sin `Origin` (CLI) se permite.
+- **Revocación:** logout, revoke-all, rotación y expiración; `purge_expired()` al arrancar.
+- **Token de API:** sigue soportado para CLI (`X-API-Token`); nunca se escribe en localStorage desde la UI.
+- **Rate limiting:** grupos `login` (10/min), `upload` (20/min), `chat` (30/min), `admin` (30/min), `read` (240/min), acotado por `AUTORAG_RATE_LIMIT_MAX_KEYS`.
+
+### Aislamiento documental
+- Parsers en subproceso con `RLIMIT_AS` 3072 MB por defecto, `RLIMIT_CPU`, `RLIMIT_NOFILE`, `RLIMIT_FSIZE`, timeout 300 s y `killpg`.
+- Temp privado 0700 bajo `storage/tmp`; `HOME` y `TMPDIR` aislados; entorno mínimo; `PYTHONNOUSERSITE`.
+- Validación previa: magic bytes, extensión coherente, ratio de compresión, entradas ZIP, rutas internas, cifrado, XML sin `<!ENTITY>`/DOCTYPE interno, symlinks rechazados, PDF ≤5000 páginas.
+
+### Límites declarados
+- El sandbox no crea namespace de red; el worker no recibe URLs ni credenciales y no ejecuta acciones de red.
+- En HTTP local la cookie no puede ser `Secure`; se activa con https.
+- El rate limiter es por proceso (despliegue mono-worker soportado).

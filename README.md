@@ -69,10 +69,14 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con seis mo
 - Bind `127.0.0.1` por defecto, CORS explícito, CSP, `X-Frame-Options`, `nosniff`, rate limiting con `429`/`Retry-After`.
 - Validación de archivos: magic bytes, tamaño, ratio de descompresión, anti ZIP bomb, anti path traversal, XML sin entidades externas.
 - Prompt injection: los documentos se tratan como **datos no confiables**, sin herramientas ni efectos secundarios.
-- Citas verificadas contra `chunks.content`; las citas inventadas se descartan y se reportan.
-- SSRF bloqueado: el único destino saliente es Ollama en loopback; no hay endpoints que acepten URLs.
+- Citas verificadas contra `chunks.content` **y su SHA-256**; las citas inventadas o manipuladas se descartan y se reportan.
+- **Scope hermético:** BM25, Qdrant, fallback léxico, expansión de vecinos y GraphRAG no pueden devolver documentos fuera del ámbito seleccionado (probado con dos corpus y motores caídos).
+- SSRF bloqueado con parser de URL + `ipaddress`: solo loopback real, sin credenciales/query/fragmento; `127.0.0.1.evil.com` se rechaza. El único destino saliente es Ollama local.
+- **Sesión administrativa** con cookie HttpOnly + SameSite=Strict, CSRF de doble envío, expiración, rotación y revocación. El token nunca se guarda en `localStorage`; las mutaciones cross-site se bloquean por `Origin`.
+- **Parsers aislados** en subproceso con límites de CPU/RAM/descriptores, timeout y limpieza; PDF limitado a 5000 páginas.
+- Rate limiter con memoria acotada (`AUTORAG_RATE_LIMIT_MAX_KEYS`), métricas y `429`/`Retry-After`.
 - Logs estructurados con redacción de secretos y sin contenido documental completo.
-- Token administrativo opcional y auditoría local de acciones.
+- Auditoría local de acciones y export de diagnósticos sin secretos.
 
 ---
 
@@ -172,8 +176,14 @@ Guía detallada: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 Base: `http://127.0.0.1:8000/api/v1`. OpenAPI: `/api/v1/openapi.json` · índice HTML: `/api/v1/docs`.
 
 ```bash
-# Importar
-curl -F "file=@manual.pdf" http://127.0.0.1:8000/api/v1/ingestion/upload
+# Sesión administrativa (recomendada para la UI; las mutaciones exigen CSRF)
+curl -c cookies.txt -X POST http://127.0.0.1:8000/api/v1/session/login \
+  -H 'Content-Type: application/json' -d '{"token":"'"$AUTORAG_API_TOKEN"'"}'
+CSRF=$(awk '$6=="autorag_csrf" {print $7}' cookies.txt)
+
+# Importar (si hay token configurado, añade -H "X-API-Token: ..." o la cookie + CSRF)
+curl -b cookies.txt -H "X-CSRF-Token: $CSRF" \
+  -F "file=@manual.pdf" http://127.0.0.1:8000/api/v1/ingestion/upload
 
 # Consultar
 curl -s -X POST http://127.0.0.1:8000/api/v1/chat/query \
@@ -233,7 +243,7 @@ AUTORAG-FORGE-2.0/
 │   │   ├── evaluation/        # métricas y benchmarks
 │   │   ├── backup/            # snapshots y restore aislado
 │   │   └── resources/         # perfiles ECO/BALANCED/PERFORMANCE/MANUAL
-│   ├── tests/                 # 182 pruebas: unit, integration, security, e2e, perf
+│   ├── tests/                 # 260 pruebas: unit, integration, security, e2e, perf
 │   └── pyproject.toml
 ├── frontend/                  # React 18 + TypeScript + Vite + Tailwind + Cytoscape
 │   ├── src/features/          # dashboard, ingestion, chat, library, graph, …
@@ -251,17 +261,18 @@ AUTORAG-FORGE-2.0/
 
 | Comprobación | Comando | Resultado |
 | --- | --- | --- |
-| Backend (182 tests) | `cd backend && uv run pytest -q` | **182 passed** en ~28 s |
-| Cobertura | `uv run pytest --cov=app` | **82 %** (6 052 statements) |
+| Backend (260 tests) | `cd backend && uv run pytest -q` | **260 passed** en ~39 s |
+| Cobertura | `uv run pytest --cov=app` | **83 %** (6 774 statements) |
 | Lint backend | `uv run ruff check app tests` | 0 errores |
 | Tipos backend | `uv run mypy app` | 0 errores (84 módulos) |
 | Frontend tipos/lint | `bash scripts/frontend.sh typecheck && … lint` | 0 errores |
-| Frontend unitarios | `bash scripts/frontend.sh test` | **13 passed** |
+| Frontend unitarios | `bash scripts/frontend.sh test` | **16 passed** |
 | Build producción | `bash scripts/frontend.sh build` | OK (dist copiado) |
 | E2E Playwright | `bash scripts/frontend.sh e2e` | **1 flujo completo verde** |
 | Dependencias Python | `uv run pip-audit` | **0 vulnerabilidades conocidas** |
 | Dependencias Node | `npm audit --audit-level=high` | **0 high / 0 critical** (4 low) |
-| Rendimiento (referencia) | ver abajo | PDF 3 pág. en 0.42 s · BM25 p95 1.5 ms · RAG extractivo p95 15 ms |
+| Rendimiento (referencia) | ver abajo | PDF 3 pág. en 0.42 s · BM25 1k p95 3.7 ms · RAG extractivo p95 15 ms |
+| Escalado léxico | `uv run python tests/performance/bench_scale.py --sizes 1000 10000 50000 100000` | p95 3,7 / 23,6 / 104,6 / 208,6 ms |
 
 > **Limitación del entorno de referencia:** no hay Ollama ni GPU instalados. Por eso los embeddings son `hash-512-v1` y las respuestas usan el motor extractivo. La arquitectura, los clientes, el versionado y el reindexado a Ollama están implementados y probados; al instalar los modelos, el sistema cambia de colección y reindexa de forma explícita.
 
@@ -275,10 +286,12 @@ Modelo de amenazas, controles y evidencias: [docs/SECURITY.md](docs/SECURITY.md)
 
 - **Prompt injection:** contexto delimitado como datos, sin herramientas, sin ejecución, sin descargas.
 - **Archivos:** magic bytes, límites de tamaño/descompresión, ZIP bomb, XXE, path traversal, permisos restrictivos.
-- **Web:** CSP estricta, CORS explícito, cabeceras, rate limiting, Markdown saneado, sin `dangerouslySetInnerHTML`.
-- **Red:** loopback por defecto, Ollama solo loopback, SSRF bloqueado.
-- **Integridad:** SHA-256 de documentos/chunks, citas revalidadas, manifiestos de backup, auditoría local.
-- **Limitaciones declaradas:** sin cifrado en reposo; no apto para exponer en red sin proxy autenticado; el parser PDF es código nativo (ejecuta como usuario sin privilegios).
+- **Web:** CSP estricta, CORS explícito, cabeceras, rate limiting acotado, Markdown saneado, sin `dangerouslySetInnerHTML`, sesión HttpOnly + CSRF, validación de `Origin` en mutaciones.
+- **Red:** loopback por defecto; Ollama solo loopback validado con `ipaddress`; SSRF bloqueado; exponer fuera de loopback exige `AUTORAG_ALLOW_PUBLIC_BIND=true`.
+- **Recuperación:** scope aplicado en SQL, Qdrant, fallback, vecinos y grafo, con segunda barrera en memoria.
+- **Documentos:** parsers en subproceso con `RLIMIT_AS/CPU/NOFILE/FSIZE`, timeout, `killpg`, temp privado, ZIP/XXE/symlink/size checks.
+- **Integridad:** SHA-256 de documentos/chunks/citas, manifiestos de backup, auditoría local, histórico de métricas sin secretos.
+- **Limitaciones declaradas:** sin cifrado en reposo; no apto para exponer en red sin proxy autenticado; el sandbox no tiene namespace de red; BM25 escala lineal (ver más abajo).
 
 Si encuentras una vulnerabilidad, abre un issue privado o contacta al mantenedor. No publiques exploits con documentos reales.
 
@@ -334,6 +347,9 @@ make audit          # pip-audit + npm audit
 - **Docling no instalado**: PyMuPDF es el parser PDF primario (ADR-003); Docling puede activarse si se instala, a costa de >2 GB y mayor latencia.
 - **Restauración de Qdrant**: el backup conserva un snapshot lógico JSONL; los vectores pueden reconstruirse con *Reindexar corpus*. Los documentos, chunks, grafo y metadatos se restauran completos.
 - **Un solo proceso**: Qdrant embebido no admite escritores multiproceso. Para bibliotecas muy grandes, usar Qdrant server local (el adaptador está aislado en `app/vector/store.py`).
+- **Escalado léxico:** FTS5+BM25 es lineal con las coincidencias; medido 208,6 ms p95 a 100k chunks. Para >250k se requiere sharding/motor léxico dedicado (T-072); no se declara soporte de 1M chunks.
+- **Sandbox sin namespace de red:** los parsers no reciben URLs ni credenciales, pero no hay aislamiento de red por namespace (T-073).
+- **Cobertura 83%:** por debajo del objetivo 85%; los módulos críticos están entre 82% y 98%. No se rebajaron pruebas.
 - **No multiusuario**: pensado para un operador local; no exponer en `0.0.0.0` sin autenticación de proxy.
 
 ---

@@ -104,3 +104,33 @@ Modos: `HYBRID`, `GRAPH_SYNTHESIS`, `CONTRADICTIONS`, `SCOPED`.
 
 ## Códigos de error
 `VALIDATION_ERROR(422)`, `NOT_FOUND(404)`, `UNSUPPORTED_MEDIA(415)`, `PAYLOAD_TOO_LARGE(413)`, `RATE_LIMITED(429)`, `MODEL_UNAVAILABLE(503)`, `CONFLICT(409)`, `INTERNAL(500)`, `UNAUTHORIZED(401)`.
+
+---
+
+## 5. ENDPOINTS DE HARDENING
+
+### 5.1 Sesión
+| Método | Ruta | Auth | Respuesta |
+|---|---|---|---|
+| POST | `/api/v1/session/login` | token (si configurado) o loopback | `{authenticated, csrf_token, expires_at, session_id, ttl_minutes, token_required}` + cookies |
+| GET | `/api/v1/session` | cookie opcional | `{authenticated, token_required, expires_at, session_id, csrf_header, csrf_cookie}` |
+| POST | `/api/v1/session/rotate` | cookie + CSRF | nueva sesión y CSRF |
+| POST | `/api/v1/session/logout` | cookie + CSRF | `{authenticated:false, revoked}` |
+| POST | `/api/v1/session/revoke-all` | admin | `{revoked}`; conserva la sesión actual |
+| GET | `/api/v1/session/list` | admin | sesiones activas + stats |
+
+Errores: `401 UNAUTHORIZED`, `403 FORBIDDEN` (CSRF/Origin), `429 RATE_LIMITED`.
+
+### 5.2 Observabilidad y seguridad
+| Método | Ruta | Respuesta |
+|---|---|---|
+| GET | `/api/v1/system/security` | `rate_limit`, `sessions`, `auth`, `bind`, `parser_sandbox` |
+| GET | `/api/v1/system/history?limit=N` | `{items:[{captured_at,metrics}],samples,retention,interval_seconds}` |
+
+### 5.3 Reglas de acceso
+- Upload, scan-inbox, reprocess, cancel, job retry, borrado, settings, mantenimiento, backup/restore, merge/revert, evaluación synthetic y export requieren `require_admin`.
+- Chat/consulta, lectura y validación de citas son de operador local.
+- Toda mutación con `Origin` externo → 403 aunque sea loopback.
+
+### 5.4 Diagnóstico
+`POST /system/export-diagnostics` ahora incluye `history.json` y `security.json` (sin tokens; `api_token` se sustituye por `***`).

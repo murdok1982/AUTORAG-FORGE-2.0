@@ -116,3 +116,34 @@ model_registry(id TEXT PK, role TEXT, model TEXT, dim INTEGER, available INTEGER
 - `jobs.status ∈ {queued,running,completed,failed,cancelled,dead}`.
 - `job_stages` único por (job, stage) → checkpoints idempotentes.
 - `outbox.status ∈ {pending,processing,done,failed}`; reintentable sin duplicar puntos (`point_id` determinista).
+
+---
+
+## 9. TABLAS AÑADIDAS EN HARDENING (ADITIVAS)
+
+### 9.1 `admin_sessions`
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | TEXT PK | `ses_<hex>` |
+| token_hash | TEXT UNIQUE | SHA-256 del token de sesión |
+| csrf_hash | TEXT | SHA-256 del token CSRF |
+| created_at / last_seen_at / expires_at | TEXT ISO-8601 | expiración y actividad |
+| revoked_at | TEXT NULL | revocación lógica |
+| ip / user_agent | TEXT | contexto acotado |
+
+Índices: `idx_admin_sessions_expires`, `idx_admin_sessions_revoked`.
+Nunca se persisten tokens en claro.
+
+### 9.2 `metric_samples`
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | INTEGER PK | autoincremental |
+| captured_at | TEXT | ISO-8601 |
+| metrics_json | TEXT | agregados, sin contenido documental |
+
+Índice: `idx_metric_samples_time`. Retención: 5000 filas.
+
+### 9.3 Cambios en datos existentes
+- `citations` (payload API) incluye `chunk_hash`; no cambia el esquema SQLite.
+- `documents`/`chunks` no se alteran.
+- Migraciones 003 y 004 son idempotentes y con checksum.

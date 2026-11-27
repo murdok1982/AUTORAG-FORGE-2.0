@@ -43,6 +43,18 @@ else:
 add("qdrant_dir", (storage / "qdrant_db").exists(), str(storage / "qdrant_db"), "warning")
 add("ocr", importlib.util.find_spec("rapidocr_onnxruntime") is not None,
     "rapidocr_onnxruntime", "warning")
+add("parser_sandbox", importlib.util.find_spec("resource") is not None,
+    "subprocess + setrlimit disponibles", "core")
+tmp = storage / "tmp"
+add("storage_tmp", tmp.exists() and os.access(tmp, os.W_OK), str(tmp), "warning")
+loopback_bind = HOST in {"127.0.0.1", "::1", "localhost"}
+public_ack = os.environ.get("AUTORAG_ALLOW_PUBLIC_BIND", "false").lower() == "true"
+add("bind", loopback_bind or public_ack,
+    HOST + (" (loopback)" if loopback_bind else " (público con ACK explícito)"),
+    "core")
+add("admin_session", True,
+    "cookie HttpOnly + CSRF" if os.environ.get("AUTORAG_API_TOKEN") else "modo local sin token",
+    "info")
 
 def http_ok(url):
     try:
@@ -72,7 +84,7 @@ else
 import json, sys
 data = json.load(sys.stdin)
 for check in data["checks"]:
-    mark = "OK  " if check["ok"] else ("WARN" if check["level"] == "warning" else "FAIL")
+    mark = "OK  " if check["ok"] else ("WARN" if check["level"] in {"warning", "info"} else "FAIL")
     print("[{}] {:16s} {}".format(mark, check["name"], check["detail"]))
 print()
 print("Resultado:", "sistema operativo" if data["ok"] else "revisar fallos críticos")

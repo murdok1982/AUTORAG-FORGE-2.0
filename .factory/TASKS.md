@@ -1,8 +1,9 @@
 # AUTONOMOUS EXECUTION BACKLOG
 
 - **Project Name:** AutoRAG-Forge 2.0
-- **Current Phase:** `PHASE_12`
-- **Progress:** `60 / 60` tasks verified (`100%`)
+- **Current Phase:** `PHASE_13` (hardening) + backlog P2 declarado
+- **Progress:** `70 / 70` tareas verificadas del alcance P0/P1 (`100%`); 5 tareas P2 pendientes declaradas
+- **Release:** `CONDITIONAL` (sin CRITICAL/HIGH abiertos; ver riesgos P2)
 - **State Legend:**
   - `- [ ]` Pending
   - `- [~]` In Progress
@@ -616,3 +617,105 @@
 | Task ID | Attempt | Failure Symptom / Stack Trace Summary | Root Cause & Architectural Fix (`@architect`) |
 | :--- | :--- | :--- | :--- |
 | — | — | — | — |
+
+---
+
+## PHASE 13: HARDENING P0/P1 — SPEC-001..SPEC-009 (2026-11-27)
+
+- [x] **T-061** Aislamiento de scope en todos los motores de recuperación.
+  - **Prioridad:** P0 · **Dependencias:** T-043 · **Agente:** @builder
+  - **Archivos:** `backend/app/rag/retrieval.py`, `backend/app/rag/service.py`, `backend/app/db/repositories/chunks.py`
+  - **Descripción:** Corregir fallback LIKE y BM25, doble barrera en memoria, vecinos y evidencia de grafo filtrados.
+  - **Criterios:** dos corpus; consulta restringida nunca devuelve documentos externos con BM25/Qdrant caídos.
+  - **Verificación:** `cd backend && uv run pytest tests/security/test_scope_isolation.py -q`
+  - **Resultado:** 5 pruebas adversariales PASS; retrieval 90% cobertura.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-062** SSRF estricto en configuración y cliente Ollama.
+  - **Prioridad:** P0 · **Dependencias:** T-003 · **Agente:** @builder
+  - **Archivos:** `backend/app/core/net.py`, `app/config.py`, `app/llm/ollama.py`
+  - **Descripción:** Parsing de URL + `ipaddress`, rechazo de userinfo/query/fragment/backslash/puertos inválidos; bind público con ACK explícito.
+  - **Criterios:** `127.0.0.1.evil.com`, `localhost.evil.com`, IP decimal/octal y esquemas no http rechazados.
+  - **Verificación:** `cd backend && uv run pytest tests/unit/test_net.py tests/security/test_ssrf.py -q`
+  - **Resultado:** matriz de 20+ vectores PASS; `net.py` 89%.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-063** Rate limiter con memoria acotada y métricas.
+  - **Prioridad:** P0 · **Dependencias:** T-006 · **Agente:** @builder
+  - **Archivos:** `backend/app/security/rate_limit.py`, `app/api/routes/system.py`
+  - **Descripción:** `max_keys`, barrido periódico, expulsión controlada, métricas y endpoint de postura.
+  - **Criterios:** 500 claves → ≤10 buckets; rechazos y expulsiones observables.
+  - **Verificación:** `cd backend && uv run pytest tests/unit/test_rate_limit.py -q`
+  - **Resultado:** 4 pruebas PASS; cobertura 98%.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-064** Sesión administrativa con cookie HttpOnly, CSRF y revocación.
+  - **Prioridad:** P0 · **Dependencias:** T-063 · **Agente:** @builder
+  - **Archivos:** `backend/app/db/migrations/003_admin_sessions.sql`, `app/db/repositories/sessions.py`, `app/api/routes/session.py`, `app/api/deps.py`, `app/main.py`
+  - **Descripción:** Login/logout/rotate/revoke, hashes en BD, double-submit CSRF, validación de Origin, expiración.
+  - **Criterios:** sin token en localStorage; mutaciones con cookie exigen CSRF; cross-site 403.
+  - **Verificación:** `cd backend && uv run pytest tests/security/test_sessions.py tests/unit/test_sessions_repo.py -q`
+  - **Resultado:** 14 pruebas PASS; sesiones 97%; `X-API-Token` preservado para CLI.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-065** Sandbox de parsers en subproceso con límites de recursos.
+  - **Prioridad:** P0 · **Dependencias:** T-018 · **Agente:** @builder
+  - **Archivos:** `backend/app/ingestion/sandbox.py`, `parser_worker.py`, `pipeline/runner.py`, `parsers/pdf.py`
+  - **Descripción:** Subproceso + `RLIMIT_AS/CPU/NOFILE/FSIZE`, timeout con killpg, temp privado y limpieza; límite de páginas PDF.
+  - **Criterios:** TXT parseado aislado; timeout real; sin residuos en `storage/tmp`.
+  - **Verificación:** `cd backend && uv run pytest tests/security/test_parser_sandbox.py -q`
+  - **Resultado:** 3 pruebas PASS; OCR real validado con límite 3072 MB; suite completa con sandbox en E2E Markdown.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-066** RAG 2.0: Weighted RRF, vecinos parent-child y rerank blindado.
+  - **Prioridad:** P1 · **Dependencias:** T-061 · **Agente:** @builder
+  - **Archivos:** `app/rag/retrieval.py`, `app/config.py`
+  - **Descripción:** Pesos configurables, expansión determinista con presupuesto y scope, rerank que solo reordena.
+  - **Criterios:** orden determinista; peso 0 desactiva fuente; vecinos externos descartados.
+  - **Verificación:** `cd backend && uv run pytest tests/unit/test_retrieval_fusion.py tests/security/test_scope_isolation.py -q`
+  - **Resultado:** 9 pruebas PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-067** Citation Evidence Engine con hash de fragmento.
+  - **Prioridad:** P1 · **Dependencias:** T-066 · **Agente:** @builder
+  - **Archivos:** `app/contracts.py`, `app/rag/citations.py`, `tests/unit/test_citations.py`
+  - **Descripción:** `chunk_hash` en citas, verificación SHA-256 del contenido y del hash persistido.
+  - **Criterios:** contenido alterado o hash cambiado → cita inválida.
+  - **Verificación:** `cd backend && uv run pytest tests/unit/test_citations.py tests/security/test_citation_tampering.py -q`
+  - **Resultado:** pruebas PASS; citas 82%.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-068** Evaluation 2.0 con métricas de contexto/generación/citas.
+  - **Prioridad:** P1 · **Dependencias:** T-067 · **Agente:** @builder
+  - **Archivos:** `app/evaluation/metrics.py`, `app/evaluation/runner.py`
+  - **Descripción:** Context precision/recall/relevance; answer relevancy, groundedness, faithfulness; citation precision/recall/coverage deterministas.
+  - **Criterios:** fórmulas verificadas por test; sin juez LLM simulado.
+  - **Verificación:** `cd backend && uv run pytest tests/unit/test_metrics.py tests/integration/test_evaluation.py -q`
+  - **Resultado:** 16 casos métricos + integración PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-069** Observabilidad con histórico local y export sin secretos.
+  - **Prioridad:** P2 · **Dependencias:** T-063 · **Agente:** @builder
+  - **Archivos:** `app/db/migrations/004_metric_samples.sql`, `app/observability/history.py`, `app/api/routes/system.py`
+  - **Descripción:** `metric_samples` con retención 5000, `/system/history`, dashboard registra muestras, export incluye historia y seguridad.
+  - **Criterios:** muestra cada ≤30 s; sin tokens/contenido; retención.
+  - **Verificación:** `cd backend && uv run pytest tests/integration/test_insights.py -q`
+  - **Resultado:** PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **T-070** Frontend de sesión y postura de seguridad + verificación integral.
+  - **Prioridad:** P1 · **Dependencias:** T-064,T-069 · **Agente:** @builder + @ui-artisan
+  - **Archivos:** `frontend/src/api/client.ts`, `api/types.ts`, `hooks/useApi.ts`, `features/system/SystemPage.tsx`, `api/__tests__/client.test.ts`
+  - **Descripción:** Login/logout con cookie, CSRF en mutaciones, panel de seguridad con loading/error, sin localStorage.
+  - **Criterios:** typecheck, ESLint, Vitest, build y Playwright verdes.
+  - **Verificación:** `bash scripts/frontend.sh typecheck && bash scripts/frontend.sh lint && bash scripts/frontend.sh test && bash scripts/frontend.sh build && bash scripts/frontend.sh e2e`
+  - **Resultado:** 16 Vitest PASS; build 4.1 s; Playwright 1/1 PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+### Backlog PENDIENTE (no simulado)
+
+- [ ] **T-071** Query rewriting/expansion con LLM local (requiere modelo y métricas de latencia).
+- [ ] **T-072** Sharding léxico o motor BM25 externo para >250k chunks (límite medido).
+- [ ] **T-073** Aislamiento de red por namespace para parsers (requiere privilegios; no Docker).
+- [ ] **T-074** Benchmark 1M chunks y concurrencia multi-worker.
+- [ ] **T-075** Actualización de KaTeX a 0.19.x (4 advisories LOW; cambio breaking).

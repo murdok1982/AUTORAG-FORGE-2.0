@@ -44,3 +44,39 @@ Embeddings fallback deterministas; RRF con desempate por `chunk_id`; fechas inye
 
 ## 8. CI local
 `make verify` ejecuta lint + typecheck + tests + frontend build + vitest. `make e2e` levanta backend y frontend y ejecuta Playwright. Resultados y logs se anexan a `.factory/ITERATION_LOG.md`.
+
+---
+
+## 6. SUITES DE HARDENING (2026-11-27)
+
+| Suite | Archivo | Qué demuestra |
+|---|---|---|
+| Scope hermético | `tests/security/test_scope_isolation.py` | Dos corpus; BM25/Qdrant/fallback/vecinos no escapan |
+| SSRF | `tests/unit/test_net.py` | 20+ vectores de URL; Settings/bind público |
+| Rate limit | `tests/unit/test_rate_limit.py` | Cota de claves, expulsión, barrido, métricas |
+| Sesiones | `tests/security/test_sessions.py` + `unit/test_sessions_repo.py` | Cookie HttpOnly, CSRF, rotación, expiración, revocación, Origin |
+| Sandbox | `tests/security/test_parser_sandbox.py` | Subproceso, timeout, limpieza, error controlado |
+| Seguridad de archivos | `tests/unit/test_security_utils.py` | Traversal ZIP, cifrado, XXE, XML grande, symlink, permisos |
+| Fusión RAG | `tests/unit/test_retrieval_fusion.py` | Weighted RRF determinista |
+| Citas | `tests/unit/test_citations.py` | Hash de fragmento |
+| Métricas | `tests/unit/test_metrics.py` | Context/generation/citation |
+| Observabilidad | `tests/integration/test_insights.py` | Histórico acotado sin secretos |
+| Frontend sesión | `frontend/src/api/__tests__/client.test.ts` | CSRF solo en mutaciones, sin localStorage |
+| E2E | `frontend/e2e/flow.spec.ts` | Flujo completo real |
+
+### Comandos de verificación integral
+```bash
+cd backend && uv run ruff check . && uv run mypy app && uv run pytest -q --cov=app
+bash scripts/frontend.sh typecheck
+bash scripts/frontend.sh lint
+bash scripts/frontend.sh test
+bash scripts/frontend.sh build
+bash scripts/frontend.sh e2e
+```
+
+### Resultado de la última ejecución
+- Backend: **260 passed**, 0 failed, 1 warning (Starlette/httpx deprecation).
+- Cobertura global: **83%** (módulos críticos 82–98%).
+- Frontend: **16 passed** (5 archivos), typecheck/lint/build OK, Playwright 1/1.
+- `pip-audit`: 0 vulnerabilidades.
+- `npm audit`: 4 LOW (KaTeX; sin ruta de explotación conocida en este uso).

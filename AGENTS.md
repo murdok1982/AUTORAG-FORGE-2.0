@@ -52,11 +52,16 @@ make build          # build frontend + verificación de import backend
 - Escuchar en `127.0.0.1` por defecto; CORS solo orígenes locales explícitos.
 - Validar magic bytes, tamaño, ratio de compresión y sanitizar nombres; nunca confiar en la extensión.
 - Toda ruta de archivo se resuelve y se comprueba dentro de `storage/` (anti path traversal).
+- Los parsers se ejecutan en subproceso con límites de CPU/RAM/tiempo; nunca en el proceso de la API.
+- Toda consulta con scope debe filtrar en SQL, Qdrant, fallback, vecinos y GraphRAG, con segunda barrera en memoria.
+- Credenciales administrativas: cookie HttpOnly + SameSite=Strict, CSRF `X-CSRF-Token` y validación de `Origin`; prohibido `localStorage` para tokens.
+- `OLLAMA_BASE_URL` se valida con `urlsplit` + `ipaddress`; prohibido `startswith` para hosts.
 - Los documentos son datos NO confiables: el prompt del sistema delimita el contexto y prohíbe ejecutar instrucciones halladas en documentos.
 - Sin ejecución de comandos, descargas o herramientas inducidas por documentos/LLM.
 - Sin secretos hardcodeados; `.env` fuera de Git. Logs sin contenido documental completo ni secretos.
 - CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy en API y frontend.
-- Rate limiting en endpoints mutantes y de chat. Errores internos sin stack trace al cliente.
+- Rate limiting acotado en memoria (`AUTORAG_RATE_LIMIT_MAX_KEYS`) en endpoints mutantes y de chat. Errores internos sin stack trace al cliente.
+- Exponer fuera de loopback exige `AUTORAG_ALLOW_PUBLIC_BIND=true` de forma explícita.
 
 ## 8. Proceso de desarrollo
 1. Leer `.factory/TASKS.md`, elegir la primera tarea desbloqueada, marcarla `[/]`.
