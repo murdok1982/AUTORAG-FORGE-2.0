@@ -243,7 +243,7 @@ AUTORAG-FORGE-2.0/
 │   │   ├── evaluation/        # métricas y benchmarks
 │   │   ├── backup/            # snapshots y restore aislado
 │   │   └── resources/         # perfiles ECO/BALANCED/PERFORMANCE/MANUAL
-│   ├── tests/                 # 260 pruebas: unit, integration, security, e2e, perf
+│   ├── tests/                 # 269 pruebas: unit, integration, security, e2e, perf
 │   └── pyproject.toml
 ├── frontend/                  # React 18 + TypeScript + Vite + Tailwind + Cytoscape
 │   ├── src/features/          # dashboard, ingestion, chat, library, graph, …
@@ -261,8 +261,8 @@ AUTORAG-FORGE-2.0/
 
 | Comprobación | Comando | Resultado |
 | --- | --- | --- |
-| Backend (260 tests) | `cd backend && uv run pytest -q` | **260 passed** en ~39 s |
-| Cobertura | `uv run pytest --cov=app` | **83 %** (6 774 statements) |
+| Backend (269 tests) | `cd backend && uv run pytest -q` | **269 passed** en ~39 s |
+| Cobertura | `uv run pytest --cov=app` | **84 %** (6 774 statements) |
 | Lint backend | `uv run ruff check app tests` | 0 errores |
 | Tipos backend | `uv run mypy app` | 0 errores (84 módulos) |
 | Frontend tipos/lint | `bash scripts/frontend.sh typecheck && … lint` | 0 errores |
@@ -349,7 +349,7 @@ make audit          # pip-audit + npm audit
 - **Un solo proceso**: Qdrant embebido no admite escritores multiproceso. Para bibliotecas muy grandes, usar Qdrant server local (el adaptador está aislado en `app/vector/store.py`).
 - **Escalado léxico:** FTS5+BM25 es lineal con las coincidencias; medido 208,6 ms p95 a 100k chunks. Para >250k se requiere sharding/motor léxico dedicado (T-072); no se declara soporte de 1M chunks.
 - **Sandbox sin namespace de red:** los parsers no reciben URLs ni credenciales, pero no hay aislamiento de red por namespace (T-073).
-- **Cobertura 83%:** por debajo del objetivo 85%; los módulos críticos están entre 82% y 98%. No se rebajaron pruebas.
+- **Cobertura 84%:** por debajo del objetivo 85%; los módulos críticos están entre 82% y 98%. No se rebajaron pruebas.
 - **No multiusuario**: pensado para un operador local; no exponer en `0.0.0.0` sin autenticación de proxy.
 
 ---

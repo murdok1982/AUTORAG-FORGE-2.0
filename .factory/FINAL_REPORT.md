@@ -14,7 +14,7 @@
 
 Se auditó el repositorio y se corrigieron cinco riesgos P0 reales: fuga de scope en el fallback de recuperación, SSRF por validación con prefijos, rate limiter sin cota de memoria, credenciales administrativas en `localStorage` y parsing de documentos no confiables en el proceso de la API. Se añadieron sesiones con cookie HttpOnly/CSRF, sandbox de parsers con límites POSIX, Weighted RRF con expansión de vecinos, verificación criptográfica de citas, métricas ampliadas de evaluación, histórico de observabilidad y una UI de postura de seguridad.
 
-La suite backend pasa de 182 a **260 pruebas** (0 fallos), el frontend suma **16 pruebas Vitest** y el E2E Playwright pasa. `pip-audit` no reporta vulnerabilidades; `npm audit` deja 4 advisories LOW en KaTeX sin ruta de explotación en este uso. La cobertura global es **83%** (objetivo 85%), con módulos críticos entre 82% y 98%; se declara la brecha.
+La suite backend pasa de 182 a **269 pruebas** (0 fallos), el frontend suma **16 pruebas Vitest** y el E2E Playwright pasa. `pip-audit` no reporta vulnerabilidades; `npm audit` deja 4 advisories LOW en KaTeX sin ruta de explotación en este uso. La cobertura global es **84%** (objetivo 85%), con módulos críticos entre 82% y 98%; se declara la brecha.
 
 ---
 
@@ -138,7 +138,7 @@ Nuevos componentes: `core/net.py`, `ingestion/sandbox.py`, `ingestion/parser_wor
 ## 11. Resultados de pruebas
 
 ```text
-Backend:   260 passed, 1 warning (Starlette/httpx deprecation), 0 failed
+Backend:   269 passed, 1 warning (Starlette/httpx deprecation), 0 failed
 Security:  102 pruebas de endurecimiento PASS
 Frontend:  16 passed (5 archivos)
 E2E:       1 passed (flujo completo)
@@ -155,7 +155,7 @@ Build:     ~4.1 s
 
 | Módulo | Cobertura |
 |---|---|
-| Global backend | **83%** |
+| Global backend | **84%** |
 | `rag/retrieval.py` | 90% |
 | `security/rate_limit.py` | 98% |
 | `core/net.py` | 89% |
@@ -164,7 +164,7 @@ Build:     ~4.1 s
 | `ingestion/sandbox.py` | 86% |
 | `rag/citations.py` | 82% |
 
-**Brecha declarada:** objetivo global ≥85% no alcanzado (83%). No se rebajaron pruebas ni se excluyeron módulos para inflar la métrica; `parser_worker.py` aparece al 0% porque se ejecuta en subproceso (su comportamiento se valida en `test_parser_sandbox.py`).
+**Brecha declarada:** objetivo global ≥85% no alcanzado (84%). No se rebajaron pruebas ni se excluyeron módulos para inflar la métrica; `parser_worker.py` aparece al 0% porque se ejecuta en subproceso (su comportamiento se valida en `test_parser_sandbox.py`).
 
 ---
 
@@ -258,7 +258,7 @@ PENDING:     query rewriting LLM (T-071) · sharding léxico (T-072) ·
 BLOCKED:     ninguno
 
 CRITICAL: 0 · HIGH: 0 · MEDIUM abiertos: 0 de seguridad
-Cobertura: 83% (objetivo 85%; brecha declarada)
+Cobertura: 84% (objetivo 85%; brecha declarada)
 
 Ready for Production Delivery: APPROVED con condición
 Condición: despliegue local, monooperador, loopback y aceptación de R-20/R-26.

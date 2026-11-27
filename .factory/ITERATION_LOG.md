@@ -88,9 +88,9 @@ All checks passed!
 $ uv run mypy app
 Success: no issues found in 90 source files
 $ uv run pytest -q
-260 passed, 1 warning
+269 passed, 1 warning
 $ uv run pytest -q --cov=app
-TOTAL 83%
+TOTAL 84%
 $ uv run python tests/performance/bench_scale.py --sizes 1000 10000 50000 100000
 1000: p95 3.67 ms · 10000: p95 23.62 ms · 50000: p95 104.6 ms · 100000: p95 208.56 ms
 $ bash scripts/frontend.sh typecheck   # OK
