@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
 
 from app.contracts import Block, ParsedDocument
 from app.pipeline.chunking import Chunker
@@ -23,7 +22,11 @@ def test_provenance_fields_complete() -> None:
     document = _document(
         [
             Block(text="Capítulo uno", kind="heading", level=1, page=1),
-            Block(text="Primer párrafo con contenido suficiente para el chunk.", kind="paragraph", page=1),
+            Block(
+                text="Primer párrafo con contenido suficiente para el chunk.",
+                kind="paragraph",
+                page=1,
+            ),
             Block(text="| a | b |\n| --- | --- |\n| 1 | 2 |", kind="table", page=2),
         ]
     )
@@ -70,7 +73,9 @@ def test_long_paragraph_splits_with_overlap() -> None:
 
 
 def test_deterministic_ids() -> None:
-    document = _document([Block(text="Contenido estable para el documento.", kind="paragraph", page=1)])
+    document = _document(
+        [Block(text="Contenido estable para el documento.", kind="paragraph", page=1)]
+    )
     first = Chunker().chunk("doc_same", document).chunks
     second = Chunker().chunk("doc_same", document).chunks
     assert [chunk.id for chunk in first] == [chunk.id for chunk in second]

@@ -119,7 +119,7 @@ class ChatRepository:
 
     def messages(self, conv_id: str) -> list[dict[str, Any]]:
         rows = self.db.query_all(
-            "SELECT * FROM messages WHERE conversation_id=? ORDER BY created_at, id", (conv_id,)
+            "SELECT * FROM messages WHERE conversation_id=? ORDER BY rowid ASC", (conv_id,)
         )
         for row in rows:
             row["citations"] = json.loads(row.pop("citations_json") or "[]")

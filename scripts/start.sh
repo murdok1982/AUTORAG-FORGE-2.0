@@ -4,10 +4,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/env.sh"
 cd "$ROOT"
-mkdir -p storage/logs storage/tmp
+STORAGE="${AUTORAG_STORAGE_DIR:-$ROOT/storage}"
+mkdir -p "$STORAGE/logs" "$STORAGE/tmp"
 
-PID_FILE="$ROOT/storage/autorag.pid"
-LOG_FILE="$ROOT/storage/logs/server.log"
+PID_FILE="$STORAGE/autorag.pid"
+LOG_FILE="$STORAGE/logs/server.log"
 
 if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   echo "AutoRAG-Forge ya está en ejecución (PID $(cat "$PID_FILE"))"

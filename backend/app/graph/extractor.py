@@ -40,14 +40,23 @@ STOPWORD_STARTS = {
     "para", "cuando", "si", "como", "pero", "sin", "según", "desde", "entre",
     "sobre", "también", "no", "lo", "su", "sus", "al", "y", "o", "que", "se",
     "del", "de", "le", "les", "es", "son", "fue", "han", "ha", "the", "and",
+    "page", "página", "pagina",
 }
 ACRONYM = re.compile(r"\b[A-ZÁÉÍÓÚÑ]{2,6}\b")
 QUOTED = re.compile(r"[«\"“]([^»\"”]{3,80})[»\"”]")
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 CAPITALIZED = re.compile(
-    r"\b([A-ZÁÉÍÓÚÑÜ][\wáéíóúñüÁÉÍÓÚÑÜ'’-]*(?:\s+(?:de|del|la|las|los|y|&|of|the)?"
-    r"\s*[A-ZÁÉÍÓÚÑÜ][\wáéíóúñüÁÉÍÓÚÑÜ'’-]*){0,4})"
+    r"\b([A-ZÁÉÍÓÚÑÜ][\wáéíóúñüÁÉÍÓÚÑÜ'’-]*(?:[ \t]+(?:de|del|la|las|los|y|&|of|the)?"
+    r"[ \t]*[A-ZÁÉÍÓÚÑÜ][\wáéíóúñüÁÉÍÓÚÑÜ'’-]*){0,4})"
 )
+FIRST_NAMES = {
+    "ada", "alan", "albert", "alejandro", "ana", "andrea", "antonio", "carlos",
+    "carmen", "charles", "daniel", "david", "diego", "eduardo", "elena", "eva",
+    "francisco", "george", "grace", "isabel", "james", "javier", "john", "jorge",
+    "jose", "josé", "juan", "laura", "lucia", "lucía", "luis", "manuel", "maria",
+    "maría", "martin", "martín", "miguel", "pablo", "pedro", "rafael", "richard",
+    "robert", "sergio", "sofia", "sofía", "thomas", "william",
+}
 ORG_HINTS = {
     "universidad", "instituto", "centro", "departamento", "organización", "organization",
     "inc", "ltd", "corp", "company", "fundación", "foundation", "ministerio", "agencia",
@@ -76,6 +85,8 @@ RELATION_PATTERNS: list[tuple[str, list[str]]] = [
 ASSERTIVE_CUES = (
     " es ", " son ", " sostiene", " afirma", " concluye", " demuestra", " propone",
     " indica", " señala", " argumenta", " postula", " revela", " confirma",
+    " mejora", " reduce", " aumenta", " disminuye", " permite", " implica",
+    " combina", " requiere", " depende", " contradice", " influye",
 )
 
 
@@ -258,10 +269,16 @@ class GraphExtractor:
         counts: dict[str, tuple[str, int]] = {}
 
         def consider(candidate: str) -> None:
-            candidate = candidate.strip(" .,;:()[]{}«»\"'")
+            candidate = candidate.split("\n")[0].strip(" .,;:()[]{}«»\"'")
             if len(candidate) < 3 or len(candidate) > 90:
                 return
-            first = candidate.split()[0].lower()
+            words = candidate.split()
+            while words and words[-1].lower() in STOPWORD_STARTS:
+                words.pop()
+            candidate = " ".join(words)
+            if not words or len(words) > 6:
+                return
+            first = words[0].lower()
             if first in STOPWORD_STARTS:
                 return
             if candidate.islower() or (candidate.isupper() and len(candidate) < 2):
@@ -409,10 +426,14 @@ class GraphExtractor:
             r"\b(1[5-9]\d{2}|20\d{2})\b", name
         ):
             return "event"
-        if len(name.split()) in {2, 3} and all(part[0].isupper() for part in name.split()):
-            if any(hint in window for hint in PERSON_HINTS):
-                return "person"
+        words = name.split()
+        if (
+            len(words) in {2, 3}
+            and all(part[0].isupper() for part in words)
+            and (
+                words[0].lower() in FIRST_NAMES
+                or any(hint in window for hint in PERSON_HINTS)
+            )
+        ):
             return "person"
-        if name.isupper() and 2 <= len(name) <= 6:
-            return "organization"
         return "concept"

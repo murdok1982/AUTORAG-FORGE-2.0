@@ -55,7 +55,6 @@ def test_txt(fixtures: dict[str, Path]) -> None:
 
 def test_markdown(fixtures: dict[str, Path]) -> None:
     parsed = MarkdownParser().parse(fixtures["md"], original_name="sample.md")
-    text = _text(parsed)
     assert parsed.title == "Arquitectura de conocimiento"
     assert any(block.kind == "heading" and block.level == 1 for block in parsed.blocks)
     assert any(block.kind == "table" for block in parsed.blocks)
@@ -65,7 +64,9 @@ def test_markdown(fixtures: dict[str, Path]) -> None:
 def test_parser_rejects_empty(tmp_path: Path) -> None:
     empty = tmp_path / "empty.txt"
     empty.write_text("", encoding="utf-8")
-    with pytest.raises(Exception):
+    from app.ingestion.parsers.base import ParseError
+
+    with pytest.raises(ParseError):
         TextParser().parse(empty, original_name="empty.txt")
 
 

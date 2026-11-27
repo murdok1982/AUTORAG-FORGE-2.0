@@ -148,7 +148,9 @@ class VectorStore:
         if not self.available or not vector:
             return []
         query_filter = None
-        if doc_ids:
+        if doc_ids is not None:
+            if not doc_ids:
+                return []
             query_filter = qm.Filter(
                 must=[qm.FieldCondition(key="doc_id", match=qm.MatchAny(any=doc_ids))]
             )

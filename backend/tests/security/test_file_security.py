@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.errors import PayloadTooLargeError, ValidationError
+from app.core.errors import PayloadTooLargeError, UnsupportedMediaError, ValidationError
 from app.core.security import (
     detect_format,
     safe_join,
@@ -34,14 +34,14 @@ def test_safe_join_rejects_escape(tmp_path: Path) -> None:
 def test_validate_upload_magic_mismatch(tmp_path: Path, fixtures: dict[str, Path]) -> None:
     fake = tmp_path / "fake.pdf"
     fake.write_bytes(b"this is plain text, not a pdf")
-    with pytest.raises(Exception):
+    with pytest.raises(UnsupportedMediaError):
         validate_upload(fake, "fake.pdf", max_size=10_000_000, max_ratio=100)
 
 
 def test_validate_upload_rejects_wrong_extension(tmp_path: Path) -> None:
     binary = tmp_path / "file.bin"
     binary.write_bytes(b"\x00\x01\x02")
-    with pytest.raises(Exception):
+    with pytest.raises(UnsupportedMediaError):
         detect_format(binary, "file.bin")
 
 

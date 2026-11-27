@@ -79,7 +79,7 @@ class EntityResolver:
             return None
         best: tuple[float, dict[str, Any]] | None = None
         for entity in self._entities:
-            if entity["type"] != entity_type and "concept" not in {entity["type"], entity_type}:
+            if entity["type"] != entity_type:
                 continue
             existing_tokens = _tokens(entity["canonical_name"])
             if not existing_tokens:

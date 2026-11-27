@@ -1,0 +1,358 @@
+"""Servicio de reasoning: modos, GraphRAG, contradicciones, streaming y persistencia."""
+
+from __future__ import annotations
+
+import logging
+import re
+import time
+from collections.abc import AsyncIterator
+from typing import Any
+
+from app.contracts import ChatAnswer
+from app.core.container import ServiceContainer
+from app.core.errors import NotFoundError, ValidationError
+from app.graph.builder import GraphService
+from app.graph.extractor import normalize_name
+from app.rag.answer import AnswerEngine
+from app.rag.citations import build_citations, filter_cited, validate_all
+from app.rag.retrieval import RetrievalService, ScopeFilter
+
+logger = logging.getLogger(__name__)
+MODES = {"HYBRID", "GRAPH_SYNTHESIS", "CONTRADICTIONS", "SCOPED"}
+WORD = re.compile(r"[\wáéíóúñüÁÉÍÓÚÑÜ]{3,}", re.UNICODE)
+
+
+class RagService:
+    def __init__(self, container: ServiceContainer) -> None:
+        self.container = container
+        self.retrieval = RetrievalService(container)
+        self.answer = AnswerEngine(container)
+        self.graph = GraphService(container.graph)
+
+    async def query(
+        self,
+        question: str,
+        *,
+        mode: str = "HYBRID",
+        conversation_id: str | None = None,
+        scope: dict[str, Any] | None = None,
+    ) -> ChatAnswer:
+        start = time.perf_counter()
+        question = question.strip()
+        if not question:
+            raise ValidationError("La pregunta está vacía")
+        if mode not in MODES:
+            raise ValidationError(
+                "Modo no soportado", details={"supported": sorted(MODES)}
+            )
+        conversation = self._conversation(conversation_id, question, mode, scope)
+        conversation_id = conversation["id"]
+        self.container.chat.add_message(conversation_id, "user", question)
+        scope_filter = ScopeFilter.from_dict(scope)
+        retrieval = await self.retrieval.retrieve(
+            question,
+            scope=scope_filter,
+            use_rerank=mode != "CONTRADICTIONS",
+        )
+        chunks = list(retrieval["chunks"])
+        graph_evidence: list[dict[str, Any]] = []
+        if mode == "GRAPH_SYNTHESIS":
+            chunks, graph_evidence = self._expand_graph(
+                question, chunks, scope_filter, retrieval["docs"]
+            )
+        insights: list[dict[str, Any]] = []
+        if mode == "CONTRADICTIONS":
+            insights = self._relevant_insights(question, retrieval.get("scope_ids"))
+        chunks = chunks[:10]
+        chunk_map_all = dict(retrieval["chunk_map"])
+        for chunk in chunks:
+            chunk_map_all[chunk["id"]] = chunk
+        generation = await self.answer.generate(
+            question,
+            chunks,
+            mode=mode,
+            insights=insights,
+            graph_evidence=graph_evidence,
+            coverage=float(retrieval["coverage"]),
+        )
+        for chunk in chunks:
+            chunk.setdefault("_score", 0.0)
+        citations = build_citations(chunks, query=question, limit=10)
+        valid, invalid = validate_all(
+            citations, chunk_map_all, retrieval["docs"]
+        )
+        selected, answer_text = filter_cited(
+            generation["answer"], valid, invalid
+        )
+        limitations = list(generation["limitations"])
+        if invalid:
+            limitations.append(
+                f"Se descartaron {len(invalid)} citas que no coincidían con el texto original."
+            )
+        if selected and "CIT-" not in answer_text:
+            answer_text = (
+                answer_text.rstrip()
+                + "\n\nFuentes: "
+                + ", ".join(f"[{citation.citation_id}]" for citation in selected)
+            )
+        assistant = self.container.chat.add_message(
+            conversation_id,
+            "assistant",
+            answer_text,
+            mode=mode,
+            citations=[citation.to_dict() for citation in selected],
+            meta={
+                "engine": generation["engine"],
+                "model": generation["model"],
+                "coverage": retrieval["coverage"],
+                "invalid_citations": invalid,
+            },
+        )
+        self.container.chat.save_citations(
+            assistant["id"], [citation.to_dict() for citation in selected]
+        )
+        latency = round((time.perf_counter() - start) * 1000, 1)
+        answer = ChatAnswer(
+            answer=answer_text,
+            engine=str(generation["engine"]),
+            citations=selected,
+            retrieval=self._public_retrieval(retrieval, graph_evidence),
+            limitations=limitations,
+            model=generation.get("model"),
+            latency_ms=latency,
+            coverage=float(retrieval["coverage"]),
+            message_id=str(assistant["id"]),
+            conversation_id=conversation_id,
+        )
+        return answer
+
+    async def stream(
+        self,
+        question: str,
+        *,
+        mode: str = "HYBRID",
+        conversation_id: str | None = None,
+        scope: dict[str, Any] | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        try:
+            start = time.perf_counter()
+            question = question.strip()
+            if not question:
+                raise ValidationError("La pregunta está vacía")
+            if mode not in MODES:
+                raise ValidationError("Modo no soportado", details={"supported": sorted(MODES)})
+            conversation = self._conversation(conversation_id, question, mode, scope)
+            conv_id = conversation["id"]
+            self.container.chat.add_message(conv_id, "user", question)
+            retrieval = await self.retrieval.retrieve(
+                question, scope=ScopeFilter.from_dict(scope), use_rerank=mode != "CONTRADICTIONS"
+            )
+            chunks = list(retrieval["chunks"])
+            graph_evidence: list[dict[str, Any]] = []
+            if mode == "GRAPH_SYNTHESIS":
+                chunks, graph_evidence = self._expand_graph(
+                    question, chunks, ScopeFilter.from_dict(scope), retrieval["docs"]
+                )
+            insights = (
+                self._relevant_insights(question, retrieval.get("scope_ids"))
+                if mode == "CONTRADICTIONS"
+                else []
+            )
+            chunks = chunks[:10]
+            chunk_map_all = dict(retrieval["chunk_map"])
+            for chunk in chunks:
+                chunk_map_all[chunk["id"]] = chunk
+            yield {
+                "event": "retrieval",
+                "data": self._public_retrieval(retrieval, graph_evidence),
+            }
+            completed: dict[str, Any] | None = None
+            async for event in self.answer.stream(
+                question,
+                chunks,
+                mode=mode,
+                insights=insights,
+                graph_evidence=graph_evidence,
+                coverage=float(retrieval["coverage"]),
+            ):
+                if event["event"] == "done":
+                    completed = event["data"]
+                    break
+                yield event
+            if completed is None:
+                raise RuntimeError("El generador no produjo respuesta final")
+            citations = build_citations(chunks, query=question, limit=10)
+            valid, invalid = validate_all(citations, chunk_map_all, retrieval["docs"])
+            selected, final_text = filter_cited(completed["answer"], valid, invalid)
+            limitations = list(completed["limitations"])
+            if invalid:
+                limitations.append(
+                    f"Se descartaron {len(invalid)} citas no verificables."
+                )
+            if selected and "CIT-" not in final_text:
+                final_text += "\n\nFuentes: " + ", ".join(
+                    f"[{citation.citation_id}]" for citation in selected
+                )
+            assistant = self.container.chat.add_message(
+                conv_id,
+                "assistant",
+                final_text,
+                mode=mode,
+                citations=[citation.to_dict() for citation in selected],
+                meta={
+                    "engine": completed["engine"],
+                    "model": completed.get("model"),
+                    "coverage": retrieval["coverage"],
+                },
+            )
+            self.container.chat.save_citations(
+                assistant["id"], [citation.to_dict() for citation in selected]
+            )
+            yield {"event": "citations", "data": {"items": [c.to_dict() for c in selected]}}
+            yield {
+                "event": "done",
+                "data": {
+                    "message_id": assistant["id"],
+                    "conversation_id": conv_id,
+                    "answer": final_text,
+                    "engine": completed["engine"],
+                    "model": completed.get("model"),
+                    "coverage": retrieval["coverage"],
+                    "limitations": limitations,
+                    "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+                    "invalid_citations": invalid,
+                },
+            }
+        except Exception as exc:
+            logger.warning("Error en streaming RAG: %s", type(exc).__name__)
+            yield {
+                "event": "error",
+                "data": {"message": "No se pudo completar la consulta", "code": type(exc).__name__},
+            }
+
+    def _conversation(
+        self,
+        conversation_id: str | None,
+        question: str,
+        mode: str,
+        scope: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        if conversation_id:
+            conversation = self.container.chat.find_conversation(conversation_id)
+            if conversation is None:
+                raise NotFoundError("Conversación no encontrada")
+            return conversation
+        title = question[:80] or "Nueva conversación"
+        return self.container.chat.create_conversation(title, mode, scope)
+
+    def _expand_graph(
+        self,
+        question: str,
+        base_chunks: list[dict[str, Any]],
+        scope: ScopeFilter,
+        docs: dict[str, dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        entities = self.container.graph.all_entities()
+        normalized_question = normalize_name(question)
+        matches = [
+            entity
+            for entity in entities
+            if entity.get("canonical_name")
+            and (
+                str(entity["canonical_name"]) in normalized_question
+                or normalize_name(str(entity["name"])) in normalized_question
+            )
+        ]
+        matches.sort(key=lambda entity: len(str(entity["name"])), reverse=True)
+        selected = matches[:5]
+        if not selected:
+            return base_chunks, []
+        resolved_scope = self.retrieval.resolve_scope(scope)
+        scope_ids = set(resolved_scope) if resolved_scope is not None else None
+        evidence: list[dict[str, Any]] = []
+        neighbour_ids: set[str] = set()
+        for entity in selected:
+            subgraph = self.graph.subgraph(entity["id"], depth=2)
+            labels = {node["id"]: node["label"] for node in subgraph["nodes"]}
+            neighbour_ids.update(node["id"] for node in subgraph["nodes"])
+            for edge in subgraph["edges"][:12]:
+                evidence.append(
+                    {
+                        "source": labels.get(edge["source"], edge["source"]),
+                        "target": labels.get(edge["target"], edge["target"]),
+                        "type": edge["type"],
+                        "confidence": edge.get("confidence"),
+                        "doc_id": edge.get("doc_id"),
+                    }
+                )
+        if not neighbour_ids:
+            return base_chunks, evidence
+        placeholders = ",".join("?" for _ in neighbour_ids)
+        rows = self.container.db.query_all(
+            f"""
+            SELECT DISTINCT m.chunk_id, c.doc_id FROM entity_mentions m
+            JOIN chunks c ON c.id=m.chunk_id
+            WHERE m.entity_id IN ({placeholders}) LIMIT 60
+            """,
+            tuple(neighbour_ids),
+        )
+        existing = {chunk["id"] for chunk in base_chunks}
+        extra_ids = [
+            row["chunk_id"]
+            for row in rows
+            if row["chunk_id"] not in existing
+            and (scope_ids is None or row["doc_id"] in scope_ids)
+        ][:8]
+        if not extra_ids:
+            return base_chunks, evidence
+        chunk_map = self.container.chunks.by_ids(extra_ids)
+        extra_chunks: list[dict[str, Any]] = []
+        for chunk_id in extra_ids:
+            chunk = chunk_map.get(chunk_id)
+            if not chunk:
+                continue
+            doc = docs.get(chunk["doc_id"])
+            if doc is None:
+                fetched = self.container.documents.find(chunk["doc_id"])
+                doc = fetched or {}
+                docs[chunk["doc_id"]] = doc
+            chunk["doc_title"] = doc.get("title", "")
+            chunk["doc_author"] = doc.get("author")
+            chunk["_score"] = 0.25
+            chunk_map[chunk_id] = chunk
+            extra_chunks.append(chunk)
+        return base_chunks + extra_chunks, evidence
+
+    def _relevant_insights(
+        self, question: str, scope_ids: list[str] | None
+    ) -> list[dict[str, Any]]:
+        terms = {word.lower() for word in WORD.findall(question)}
+        if not terms:
+            return []
+        rows = self.container.analysis.list_insights(kind="cross_analysis", limit=500)
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for row in rows:
+            if scope_ids and row["doc_a"] not in scope_ids and row["doc_b"] not in scope_ids:
+                continue
+            text = f"{row['claim_a']} {row['claim_b']} {row['explanation']}".lower()
+            score = len(terms & {word.lower() for word in WORD.findall(text)}) / len(terms)
+            if score >= 0.15:
+                scored.append((score, row))
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [row for _, row in scored[:8]]
+
+    def _public_retrieval(
+        self, retrieval: dict[str, Any], graph_evidence: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        return {
+            "bm25": retrieval["bm25"],
+            "vector": retrieval["vector"],
+            "fused": retrieval["fused"],
+            "coverage": retrieval["coverage"],
+            "top_k": retrieval["top_k"],
+            "candidates": retrieval["candidates"],
+            "scope_ids": retrieval["scope_ids"],
+            "warnings": retrieval["warnings"],
+            "graph_used": bool(graph_evidence),
+            "graph_evidence": graph_evidence[:15],
+        }

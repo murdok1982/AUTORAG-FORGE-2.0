@@ -42,7 +42,7 @@ def test_formats_pipeline(
     assert detail["document"]["parser_version"]
     assert detail["document"]["chunking_version"]
     assert detail["document"]["embedding_version"]
-    stats = worker_client.get(f"/api/v1/system/integrity").json()
+    stats = worker_client.get("/api/v1/system/integrity").json()
     assert stats["chunks_sqlite"] == stats["chunks_fts"]
     assert stats["outbox"]["pending_total"] == 0
 

@@ -24,6 +24,7 @@ class Worker:
         self._tasks: list[asyncio.Task[None]] = []
         self.last_error: str | None = None
         self.processed = 0
+        self.paused = False
 
     async def start(self) -> None:
         if self.running:
@@ -52,6 +53,9 @@ class Worker:
         loop = asyncio.get_running_loop()
         while self.running:
             try:
+                if self.paused:
+                    await asyncio.sleep(0.2)
+                    continue
                 now = loop.time()
                 if now - last_recover > recover_interval:
                     recovered = self.container.jobs.recover_expired(settings.job_retry_limit)

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 
+from app.backup.service import BackupService
 from app.core.container import ServiceContainer
+from app.evaluation.runner import EvaluationService
 from app.graph.analysis import CrossAnalysisService
 from app.graph.ingest import GraphIngestService
 from app.ingestion.assets import AssetService
@@ -15,6 +17,7 @@ from app.pipeline.runner import PipelineRunner
 from app.pipeline.summarize import SummaryService
 from app.pipeline.watcher import InboxWatcher
 from app.pipeline.worker import Worker
+from app.rag.service import RagService
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +32,9 @@ async def start_services(container: ServiceContainer) -> None:
     container.analysis = CrossAnalysisService(container)
     container.crosslink = CrossLinkService(container)
     container.runner = PipelineRunner(container)
+    container.rag = RagService(container)
+    container.evaluation = EvaluationService(container)
+    container.backup = BackupService(container)
 
     if container.settings.worker_enabled:
         container.worker = Worker(container, container.runner)

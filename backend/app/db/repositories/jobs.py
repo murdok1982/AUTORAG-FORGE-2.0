@@ -141,7 +141,7 @@ class JobRepository:
                         job_id,
                         job.get("doc_id"),
                         error[:2000],
-                        job["payload_json"],
+                        json.dumps(job.get("payload", {}), ensure_ascii=False),
                         utcnow(),
                     ),
                 )

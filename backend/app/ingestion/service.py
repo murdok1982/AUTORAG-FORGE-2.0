@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import shutil
+import sqlite3
 import tempfile
 import uuid
 from pathlib import Path
@@ -82,19 +83,26 @@ class IngestionService:
         if existing:
             return {"document": existing, "job": None, "duplicate": True}
         library_path = self._store_library_copy(source, info)
-        doc = self.documents.create(
-            sha256=info.sha256,
-            title=Path(safe_name).stem.replace("_", " ").replace("-", " ").strip() or safe_name,
-            fmt=info.format,
-            file_path=library_path.relative_to(self.settings.storage_path).as_posix(),
-            file_size=info.size,
-            category=category,
-            metadata={
-                "original_name": safe_name,
-                "mime": info.mime,
-                "uploaded_at": utcnow(),
-            },
-        )
+        try:
+            doc = self.documents.create(
+                sha256=info.sha256,
+                title=Path(safe_name).stem.replace("_", " ").replace("-", " ").strip()
+                or safe_name,
+                fmt=info.format,
+                file_path=library_path.relative_to(self.settings.storage_path).as_posix(),
+                file_size=info.size,
+                category=category,
+                metadata={
+                    "original_name": safe_name,
+                    "mime": info.mime,
+                    "uploaded_at": utcnow(),
+                },
+            )
+        except sqlite3.IntegrityError:
+            existing_doc = self.documents.get_by_sha(info.sha256)
+            if existing_doc is None:
+                raise
+            return {"document": existing_doc, "job": None, "duplicate": True}
         job = self.jobs.create(
             job_type="ingest",
             doc_id=doc["id"],

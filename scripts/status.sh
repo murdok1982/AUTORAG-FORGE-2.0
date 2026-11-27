@@ -3,7 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/env.sh"
-PID_FILE="$ROOT/storage/autorag.pid"
+STORAGE="${AUTORAG_STORAGE_DIR:-$ROOT/storage}"
+PID_FILE="$STORAGE/autorag.pid"
 HOST="${AUTORAG_HOST:-127.0.0.1}"
 PORT="${AUTORAG_PORT:-8000}"
 

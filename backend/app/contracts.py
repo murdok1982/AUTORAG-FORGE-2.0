@@ -223,3 +223,19 @@ class ChatAnswer:
     model: str | None = None
     latency_ms: float = 0.0
     coverage: float = 0.0
+    message_id: str | None = None
+    conversation_id: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "message_id": self.message_id,
+            "conversation_id": self.conversation_id,
+            "answer": self.answer,
+            "answer_engine": self.engine,
+            "model": self.model,
+            "citations": [citation.to_dict() for citation in self.citations],
+            "retrieval": self.retrieval,
+            "limitations": self.limitations,
+            "latency_ms": self.latency_ms,
+            "coverage": self.coverage,
+        }

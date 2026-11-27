@@ -27,10 +27,10 @@ dev:
 	cd backend && $(UV) run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 frontend-dev:
-	cd frontend && npm run dev
+	bash scripts/frontend.sh dev
 
 build:
-	cd frontend && npm run build
+	bash scripts/frontend.sh build
 
 test:
 	cd backend && $(UV) run pytest -q
@@ -38,20 +38,20 @@ test:
 lint:
 	cd backend && $(UV) run ruff check .
 	cd backend && $(UV) run mypy app
-	cd frontend && npm run lint
+	bash scripts/frontend.sh lint
 
 typecheck:
-	cd frontend && npm run typecheck
+	bash scripts/frontend.sh typecheck
 
 audit:
 	cd backend && $(UV) run pip-audit
 	cd frontend && npm audit --audit-level=high
 
 e2e:
-	cd frontend && npx playwright test
+	bash scripts/frontend.sh e2e
 
 verify: lint test build
-	cd frontend && npx vitest run
+	bash scripts/frontend.sh test
 
 stop:
 	bash scripts/stop.sh

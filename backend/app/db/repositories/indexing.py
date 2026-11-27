@@ -91,6 +91,12 @@ class IndexVersionRepository:
             return dict(existing)
         version_id = new_id("idx")
         with self.db.transaction() as conn:
+            if status == "active":
+                conn.execute(
+                    "UPDATE index_versions SET status='inactive' "
+                    "WHERE kind=? AND status='active'",
+                    (kind,),
+                )
             conn.execute(
                 """
                 INSERT INTO index_versions(id, kind, version, collection, dim, model, status,

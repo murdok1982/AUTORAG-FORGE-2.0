@@ -81,7 +81,9 @@ def worker_client(worker_settings: Settings) -> Iterator[TestClient]:
         yield test_client
 
 
-def wait_for_status(client: TestClient, doc_id: str, expected: str = "READY", timeout: float = 90.0) -> dict:
+def wait_for_status(
+    client: TestClient, doc_id: str, expected: str = "READY", timeout: float = 90.0
+) -> dict:
     import time
 
     deadline = time.monotonic() + timeout

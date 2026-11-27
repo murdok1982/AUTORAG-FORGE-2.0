@@ -2,7 +2,9 @@
 # Detiene la API de forma limpia.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PID_FILE="$ROOT/storage/autorag.pid"
+source "$ROOT/scripts/env.sh"
+STORAGE="${AUTORAG_STORAGE_DIR:-$ROOT/storage}"
+PID_FILE="$STORAGE/autorag.pid"
 
 if [[ ! -f "$PID_FILE" ]]; then
   echo "AutoRAG-Forge no está en ejecución (sin PID file)"

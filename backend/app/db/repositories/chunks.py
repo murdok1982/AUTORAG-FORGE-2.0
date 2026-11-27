@@ -103,7 +103,9 @@ class ChunkRepository:
             return []
         params: list[Any] = [fts_query]
         doc_filter = ""
-        if doc_ids:
+        if doc_ids is not None:
+            if not doc_ids:
+                return []
             placeholders = ",".join("?" for _ in doc_ids)
             doc_filter = f" AND c.doc_id IN ({placeholders})"
             params.extend(doc_ids)

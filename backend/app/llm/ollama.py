@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import time
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -208,6 +209,54 @@ class OllamaClient:
             latency_ms=round((time.perf_counter() - started) * 1000, 1),
             done_reason=str(data.get("done_reason")) if data.get("done_reason") else None,
         )
+
+
+    async def chat_stream(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str | None = None,
+        options: dict[str, Any] | None = None,
+        temperature: float = 0.2,
+    ) -> AsyncIterator[str]:
+        """Streaming NDJSON de /api/chat. Solo loopback y sin redirecciones."""
+        model_name = model or self.settings.ollama_chat_model
+        payload = {
+            "model": model_name,
+            "messages": messages,
+            "stream": True,
+            "options": {
+                "temperature": temperature,
+                "num_ctx": self.settings.ollama_num_ctx,
+                **(options or {}),
+            },
+        }
+        try:
+            async with self._client.stream(
+                "POST", "/api/chat", json=payload
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        data = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if data.get("error"):
+                        raise ModelUnavailableError(str(data["error"])[:300])
+                    message = data.get("message") or {}
+                    content = message.get("content", "") if isinstance(message, dict) else ""
+                    if content:
+                        yield str(content)
+                    if data.get("done"):
+                        break
+            self.metrics["chat_calls"] += 1
+        except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+            self.metrics["errors"] += 1
+            raise ModelUnavailableError(
+                f"Streaming de Ollama falló: {type(exc).__name__}"
+            ) from exc
 
     async def chat_json(
         self,
