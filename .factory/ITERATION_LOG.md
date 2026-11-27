@@ -55,3 +55,10 @@ Registro cronológico append-only. Formato: fecha · tarea · agente · archivos
 - **Limitaciones:** sin Ollama/GPU en el entorno de referencia; modo hash/extractivo declarado; exFAT sin permisos POSIX. Documentadas en README y SECURITY_AUDIT.
 
 ---
+
+## 2026-11-27 · ENTREGA · @architect
+- **Tareas:** T-059, T-060.
+- **Acciones:** informe final de 18 secciones; README profesional con capturas reales; push a GitHub.
+- **Comando:** `git push -u origin main`
+- **Salida real:** `* [new branch] main -> main`; rama `main` rastrea `origin/main`.
+- **Resultado:** 60/60 tareas verificadas; repositorio publicado.

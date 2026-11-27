@@ -2,7 +2,7 @@
 
 - **Project Name:** AutoRAG-Forge 2.0
 - **Current Phase:** `PHASE_12`
-- **Progress:** `59 / 60` tasks verified (`98%`)
+- **Progress:** `60 / 60` tasks verified (`100%`)
 - **State Legend:**
   - `- [ ]` Pending
   - `- [~]` In Progress
@@ -592,13 +592,13 @@
   - **Resultado:** `.factory/FINAL_REPORT.md` con 18 secciones, comandos reales, cobertura 82%, auditoría 0 high/critical y limitaciones declaradas.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-060** README profesional y publicación en GitHub.
+- [x] **T-060** README profesional y publicación en GitHub.
   - **Prioridad:** P0 · **Dependencias:** T-059 · **Agente:** @architect
   - **Archivos:** `README.md`, `.git/config`
   - **Descripción:** README exhaustivo (instalación, arquitectura, motores, uso, API, seguridad, operación, limitaciones) y push a `https://github.com/murdok1982/AUTORAG-FORGE-2.0`.
   - **Criterios:** README completo y veraz; remoto configurado; push confirmado o bloqueo externo documentado con evidencia.
   - **Verificación:** `git remote -v && git push -u origin main` (o `gh repo create`)
-  - **Resultado:**
+  - **Resultado:** README profesional verificado; remoto configurado; push a origin/main realizado correctamente (rama nueva).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---

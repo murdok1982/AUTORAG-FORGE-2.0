@@ -361,8 +361,10 @@ Operación detallada: [`docs/OPERATIONS.md`](../docs/OPERATIONS.md).
 ## 17. Publicación
 
 - Remoto: `https://github.com/murdok1982/AUTORAG-FORGE-2.0`
-- Estado del push y comandos ejecutados: ver sección de entrega en la conversación y `git log`.
+- Comando ejecutado: `git push -u origin main`
+- Resultado real: `* [new branch] main -> main` y rama `main` configurada para rastrear `origin/main`.
 - El repositorio incluye código, contratos `.factory/`, documentación, capturas y scripts; **excluye** `storage/`, `inbox/`, `.env`, modelos y documentos de usuario.
+- Verificación: `git ls-remote origin main` devuelve el commit de `main`.
 
 ---
 
