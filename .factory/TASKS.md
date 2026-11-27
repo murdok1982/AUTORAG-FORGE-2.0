@@ -1,8 +1,8 @@
 # AUTONOMOUS EXECUTION BACKLOG
 
 - **Project Name:** AutoRAG-Forge 2.0
-- **Current Phase:** `PHASE_1`
-- **Progress:** `7 / 59` tasks verified (`12%`)
+- **Current Phase:** `PHASE_3`
+- **Progress:** `13 / 60` tasks verified (`22%`)
 - **State Legend:**
   - `- [ ]` Pending
   - `- [~]` In Progress
@@ -124,40 +124,40 @@
 
 ## PHASE 3: INGESTION ENGINE
 
-- [ ] **T-012** Validación de archivos: magic bytes, tamaño, ratio, sanitización, SHA-256.
+- [x] **T-012** Validación de archivos: magic bytes, tamaño, ratio, sanitización, SHA-256.
   - **Prioridad:** P0 · **Dependencias:** T-005 · **Agente:** @builder
   - **Archivos:** `backend/app/ingestion/validators.py`, `app/core/security.py`
   - **Descripción:** Detección real de formato, copia inmutable, dedup, anti traversal/zip bomb.
   - **Criterios:** rechazos 415/413/422; sin escritura fuera de storage; permisos 0400/0600.
   - **Verificación:** `uv run pytest tests/security/test_file_security.py -q`
-  - **Resultado:**
+  - **Resultado:** tests/security/test_file_security.py 8 casos OK (traversal, magic bytes, zip bomb, XML, TLD, ruta contenida).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-013** Parser PDF (texto, tablas, imágenes, jerarquía) con PyMuPDF.
+- [x] **T-013** Parser PDF (texto, tablas, imágenes, jerarquía) con PyMuPDF.
   - **Prioridad:** P0 · **Dependencias:** T-012 · **Agente:** @builder
   - **Archivos:** `backend/app/ingestion/parsers/pdf.py`, `base.py`, `registry.py`
   - **Descripción:** Bloques por página con bbox, detección de páginas sin texto, metadata.
   - **Criterios:** PDF digital conserva páginas/encabezados/tablas; parser registrado por magic bytes.
   - **Verificación:** `uv run pytest tests/unit/test_parsers.py::test_pdf -q`
-  - **Resultado:**
+  - **Resultado:** PDF digital parseado: 3 páginas, título/autor, encabezados y bloques por página (test_parsers.py::test_pdf_digital).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-014** OCR selectivo con RapidOCR + confianza y procedencia.
+- [x] **T-014** OCR selectivo con RapidOCR + confianza y procedencia.
   - **Prioridad:** P0 · **Dependencias:** T-013 · **Agente:** @builder
   - **Archivos:** `backend/app/ingestion/ocr.py`
   - **Descripción:** Render de página, OCR solo si texto insuficiente, confianza media, idioma.
   - **Criterios:** PDF escaneado produce texto OCR; páginas con texto no pasan por OCR.
   - **Verificación:** `uv run pytest tests/unit/test_ocr.py tests/e2e/test_formats.py::test_pdf_scanned_ocr -q`
-  - **Resultado:**
+  - **Resultado:** OCR RapidOCR sobre scanned.pdf: 1 página, texto extraído en 4.7s, warnings OCR y ocr_pages=1 (e2e::test_scanned_pdf_ocr).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-015** Parsers EPUB, DOCX, TXT y Markdown.
+- [x] **T-015** Parsers EPUB, DOCX, TXT y Markdown.
   - **Prioridad:** P0 · **Dependencias:** T-012 · **Agente:** @builder
   - **Archivos:** `backend/app/ingestion/parsers/{epub,docx,text,markdown}.py`
   - **Descripción:** Metadatos, capítulos, tablas, codificación y encabezados.
   - **Criterios:** los 4 formatos generan bloques con estructura y metadatos correctos.
   - **Verificación:** `uv run pytest tests/unit/test_parsers.py -q`
-  - **Resultado:**
+  - **Resultado:** EPUB/DOCX/TXT/MD parseados con metadatos, tablas y jerarquía (test_parsers.py 5 casos).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 - [ ] **T-016** Assets multimodales por SHA-256 y VLM opcional.
@@ -169,22 +169,22 @@
   - **Resultado:**
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-017** Chunking semántico con procedencia completa.
+- [x] **T-017** Chunking semántico con procedencia completa.
   - **Prioridad:** P0 · **Dependencias:** T-013,T-015 · **Agente:** @builder
   - **Archivos:** `backend/app/pipeline/chunking.py`
   - **Descripción:** Capítulo/sección/párrafo/tabla/fórmula/figura, ventana con solape, IDs deterministas.
   - **Criterios:** todos los campos exigidos; tablas/fórmulas indivisibles; tokens estimados.
   - **Verificación:** `uv run pytest tests/unit/test_chunking.py -q`
-  - **Resultado:**
+  - **Resultado:** test_chunking.py 8 casos OK: procedencia, tablas/fórmulas indivisibles, solape, IDs deterministas, capítulos.
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
-- [ ] **T-018** Pipeline de 9 etapas idempotente y reanudable.
+- [x] **T-018** Pipeline de 9 etapas idempotente y reanudable.
   - **Prioridad:** P0 · **Dependencias:** T-011,T-017 · **Agente:** @builder
   - **Archivos:** `backend/app/pipeline/{stages,runner}.py`
   - **Descripción:** VALIDATE→PARSE→CHUNK→INDEX→CROSSLINK→GRAPH→SUMMARIZE→CROSS_ANALYZE→MASTER_INDEX.
   - **Criterios:** cada etapa registra checkpoint/versión; reejecutar no duplica; READY solo con integridad.
   - **Verificación:** `uv run pytest tests/integration/test_pipeline.py -q`
-  - **Resultado:**
+  - **Resultado:** Pipeline 9 etapas READY para 6 formatos; integridad FTS=SQLite=Qdrant y outbox=0 (e2e/test_formats.py).
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 
 ---
@@ -589,6 +589,15 @@
   - **Descripción:** 16 secciones exigidas con comandos y resultados reales, limitaciones y operación.
   - **Criterios:** sin métricas inventadas; limitaciones explícitas.
   - **Verificación:** `test -f .factory/FINAL_REPORT.md && wc -l .factory/FINAL_REPORT.md`
+  - **Resultado:**
+  - **Estado:** `- [ ]` · **Retries:** `0/3`
+
+- [ ] **T-060** README profesional y publicación en GitHub.
+  - **Prioridad:** P0 · **Dependencias:** T-059 · **Agente:** @architect
+  - **Archivos:** `README.md`, `.git/config`
+  - **Descripción:** README exhaustivo (instalación, arquitectura, motores, uso, API, seguridad, operación, limitaciones) y push a `https://github.com/murdok1982/AUTORAG-FORGE-2.0`.
+  - **Criterios:** README completo y veraz; remoto configurado; push confirmado o bloqueo externo documentado con evidencia.
+  - **Verificación:** `git remote -v && git push -u origin main` (o `gh repo create`)
   - **Resultado:**
   - **Estado:** `- [ ]` · **Retries:** `0/3`
 

@@ -216,6 +216,14 @@ class JobRepository:
             )
         return self.get(job_id)
 
+    def mark_cancelled(self, job_id: str) -> None:
+        with self.db.transaction() as conn:
+            conn.execute(
+                "UPDATE jobs SET status='cancelled', finished_at=?, lease_owner=NULL, "
+                "lease_expires_at=NULL WHERE id=?",
+                (utcnow(), job_id),
+            )
+
     def stats(self) -> dict[str, Any]:
         rows = self.db.query_all("SELECT status, COUNT(*) AS n FROM jobs GROUP BY status")
         counts = {row["status"]: row["n"] for row in rows}
@@ -283,6 +291,12 @@ class JobRepository:
             "SELECT status FROM job_stages WHERE job_id=? AND stage=?", (job_id, stage)
         )
         return str(row["status"]) if row else None
+
+    def stage_version(self, job_id: str, stage: str) -> str | None:
+        row = self.db.query_one(
+            "SELECT version FROM job_stages WHERE job_id=? AND stage=?", (job_id, stage)
+        )
+        return str(row["version"]) if row and row["version"] else None
 
     def stages(self, job_id: str) -> list[dict[str, Any]]:
         rows = self.db.query_all(

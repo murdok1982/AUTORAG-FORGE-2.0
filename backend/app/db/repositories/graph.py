@@ -39,12 +39,16 @@ class GraphRepository:
 
     def find_entity_by_canonical(self, canonical_name: str) -> dict[str, Any] | None:
         row = self.db.query_one(
-            "SELECT * FROM entities WHERE canonical_name = ? COLLATE NOCASE", (canonical_name,)
+            "SELECT * FROM entities WHERE canonical_name = ? COLLATE NOCASE "
+            "AND merged_into IS NULL",
+            (canonical_name,),
         )
         return dict(row) if row else None
 
     def get_entity(self, entity_id: str) -> dict[str, Any]:
-        row = self.db.query_one("SELECT * FROM entities WHERE id = ?", (entity_id,))
+        row = self.db.query_one(
+            "SELECT * FROM entities WHERE id = ? AND merged_into IS NULL", (entity_id,)
+        )
         if not row:
             raise NotFoundError("Entidad no encontrada")
         aliases = self.db.query_all(
@@ -67,6 +71,7 @@ class GraphRepository:
     ) -> tuple[list[dict[str, Any]], int]:
         conditions: list[str] = []
         params: list[Any] = []
+        conditions.append("e.merged_into IS NULL")
         if entity_type:
             conditions.append("e.type = ?")
             params.append(entity_type)
@@ -292,14 +297,36 @@ class GraphRepository:
         similarity: float,
         rationale: str,
     ) -> str:
+        if kept_entity_id == merged_entity_id:
+            raise ValueError("No se puede fusionar una entidad consigo misma")
         merge_id = new_id("mrg")
+        mentions = [
+            row["id"]
+            for row in self.db.query_all(
+                "SELECT id FROM entity_mentions WHERE entity_id=?", (merged_entity_id,)
+            )
+        ]
+        relations = [row["id"] for row in self.db.query_all(
+            "SELECT id FROM relations WHERE source_entity_id=? OR target_entity_id=?",
+            (merged_entity_id, merged_entity_id),
+        )]
         with self.db.transaction() as conn:
             conn.execute(
                 """
                 INSERT INTO entity_merges(id, kept_entity_id, merged_entity_id, similarity,
-                    rationale, created_at) VALUES (?,?,?,?,?,?)
+                    rationale, created_at, affected_mentions_json, affected_relations_json)
+                VALUES (?,?,?,?,?,?,?,?)
                 """,
-                (merge_id, kept_entity_id, merged_entity_id, similarity, rationale, utcnow()),
+                (
+                    merge_id,
+                    kept_entity_id,
+                    merged_entity_id,
+                    similarity,
+                    rationale,
+                    utcnow(),
+                    json.dumps(mentions),
+                    json.dumps(relations),
+                ),
             )
             conn.execute(
                 "UPDATE entity_mentions SET entity_id=? WHERE entity_id=?",
@@ -318,8 +345,57 @@ class GraphRepository:
                 "SELECT ?, ?, name, 'merge' FROM entities WHERE id=?",
                 (new_id("als"), kept_entity_id, merged_entity_id),
             )
-            conn.execute("DELETE FROM entities WHERE id=?", (merged_entity_id,))
+            conn.execute(
+                "UPDATE entities SET merged_into=?, updated_at=? WHERE id=?",
+                (kept_entity_id, utcnow(), merged_entity_id),
+            )
+            conn.execute(
+                "UPDATE entities SET mention_count = (SELECT COUNT(*) FROM entity_mentions m "
+                "WHERE m.entity_id = entities.id) WHERE id IN (?,?)",
+                (kept_entity_id, merged_entity_id),
+            )
         return merge_id
+
+    def revert_merge(self, merge_id: str) -> bool:
+        row = self.db.query_one("SELECT * FROM entity_merges WHERE id=?", (merge_id,))
+        if not row or row["reverted_at"]:
+            return False
+        mention_ids = json.loads(row["affected_mentions_json"] or "[]")
+        relation_ids = json.loads(row["affected_relations_json"] or "[]")
+        with self.db.transaction() as conn:
+            for mention_id in mention_ids:
+                conn.execute(
+                    "UPDATE entity_mentions SET entity_id=? WHERE id=?",
+                    (row["merged_entity_id"], mention_id),
+                )
+            for relation_id in relation_ids:
+                conn.execute(
+                    "UPDATE relations SET source_entity_id=? "
+                    "WHERE id=? AND source_entity_id=?",
+                    (row["merged_entity_id"], relation_id, row["kept_entity_id"]),
+                )
+                conn.execute(
+                    "UPDATE relations SET target_entity_id=? "
+                    "WHERE id=? AND target_entity_id=?",
+                    (row["merged_entity_id"], relation_id, row["kept_entity_id"]),
+                )
+            conn.execute(
+                "DELETE FROM entity_aliases WHERE entity_id=? AND source='merge'",
+                (row["kept_entity_id"],),
+            )
+            conn.execute(
+                "UPDATE entities SET merged_into=NULL, updated_at=? WHERE id=?",
+                (utcnow(), row["merged_entity_id"]),
+            )
+            conn.execute(
+                "UPDATE entity_merges SET reverted_at=? WHERE id=?", (utcnow(), merge_id)
+            )
+            conn.execute(
+                "UPDATE entities SET mention_count = (SELECT COUNT(*) FROM entity_mentions m "
+                "WHERE m.entity_id = entities.id) WHERE id IN (?,?)",
+                (row["kept_entity_id"], row["merged_entity_id"]),
+            )
+        return True
 
     def list_merges(self) -> list[dict[str, Any]]:
         return self.db.query_all("SELECT * FROM entity_merges ORDER BY created_at DESC")
@@ -390,7 +466,7 @@ class GraphRepository:
         }
 
     def all_entities(self) -> list[dict[str, Any]]:
-        return self.db.query_all("SELECT * FROM entities")
+        return self.db.query_all("SELECT * FROM entities WHERE merged_into IS NULL")
 
     def all_relations(self) -> list[dict[str, Any]]:
         return self.db.query_all(
@@ -414,6 +490,50 @@ class GraphRepository:
                 "SELECT DISTINCT relation_type FROM relations ORDER BY relation_type"
             )
         ]
+
+
+    def delete_for_doc(self, doc_id: str) -> None:
+        with self.db.transaction() as conn:
+            conn.execute("DELETE FROM relations WHERE doc_id=?", (doc_id,))
+            conn.execute("DELETE FROM claims WHERE doc_id=?", (doc_id,))
+            conn.execute("DELETE FROM entity_mentions WHERE doc_id=?", (doc_id,))
+            conn.execute(
+                "UPDATE entities SET mention_count = (SELECT COUNT(*) FROM entity_mentions m "
+                "WHERE m.entity_id = entities.id)"
+            )
+
+    def recompute_mention_counts(self) -> None:
+        with self.db.transaction() as conn:
+            conn.execute(
+                "UPDATE entities SET mention_count = (SELECT COUNT(*) FROM entity_mentions m "
+                "WHERE m.entity_id = entities.id)"
+            )
+
+    def entities_for_doc(self, doc_id: str) -> list[dict[str, Any]]:
+        return self.db.query_all(
+            """
+            SELECT e.*, COUNT(m.id) AS doc_mentions FROM entities e
+            JOIN entity_mentions m ON m.entity_id = e.id
+            WHERE m.doc_id = ?
+            GROUP BY e.id ORDER BY doc_mentions DESC, e.name ASC
+            """,
+            (doc_id,),
+        )
+
+    def bridge_entities(self, limit: int = 20) -> list[dict[str, Any]]:
+        return self.db.query_all(
+            """
+            SELECT e.id, e.name, e.type, e.mention_count,
+                   COUNT(DISTINCT r.doc_id) AS doc_count,
+                   COUNT(r.id) AS relation_count
+            FROM entities e JOIN relations r
+              ON r.source_entity_id = e.id OR r.target_entity_id = e.id
+            GROUP BY e.id
+            HAVING doc_count > 1
+            ORDER BY doc_count DESC, relation_count DESC LIMIT ?
+            """,
+            (limit,),
+        )
 
     @staticmethod
     def decode_metadata(raw: str) -> dict[str, Any]:

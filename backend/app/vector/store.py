@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
@@ -18,6 +19,14 @@ logger = logging.getLogger(__name__)
 def collection_name(version: str) -> str:
     safe = re.sub(r"[^a-zA-Z0-9_]+", "_", version).strip("_").lower()
     return f"chunks_{safe}"[:120]
+
+
+def point_id_for(key: str) -> str:
+    """Qdrant exige UUID o entero; se deriva un UUID determinista del chunk_id."""
+    try:
+        return str(uuid.UUID(key))
+    except ValueError:
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"autorag:{key}"))
 
 
 @dataclass
@@ -87,7 +96,11 @@ class VectorStore:
         if not self.available or not points:
             return 0
         payload_points = [
-            qm.PointStruct(id=p["id"], vector=p["vector"], payload=p.get("payload", {}))
+            qm.PointStruct(
+                id=point_id_for(str(p["id"])),
+                vector=p["vector"],
+                payload=p.get("payload", {}),
+            )
             for p in points
         ]
         with self._lock:
@@ -102,7 +115,9 @@ class VectorStore:
                 return
             self.client.delete(
                 collection_name=name,
-                points_selector=qm.PointIdsList(points=cast(list[Any], ids)),
+                points_selector=qm.PointIdsList(
+                    points=[point_id_for(str(i)) for i in ids]
+                ),
                 wait=True,
             )
 

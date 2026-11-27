@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import UTC, datetime
@@ -50,12 +51,20 @@ class ServiceContainer:
         self.index_versions = IndexVersionRepository(self.db)
 
         # Servicios de motores (se asignan al construirse, sin ciclos).
-        self.ingestion: Any | None = None
-        self.rag: Any | None = None
-        self.evaluation: Any | None = None
-        self.backup: Any | None = None
-        self.worker: Any | None = None
-        self.watcher: Any | None = None
+        self.assets: Any = None
+        self.indexing: Any = None
+        self.ingestion: Any = None
+        self.graph_ingest: Any = None
+        self.summaries: Any = None
+        self.analysis: Any = None
+        self.crosslink: Any = None
+        self.runner: Any = None
+        self.rag: Any = None
+        self.evaluation: Any = None
+        self.backup: Any = None
+        self.worker: Any = None
+        self.watcher: Any = None
+        self.llm_semaphore = asyncio.Semaphore(settings.max_concurrent_llm_calls)
         self._started = False
 
     @property

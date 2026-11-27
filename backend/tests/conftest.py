@@ -57,3 +57,50 @@ def storage(tmp_path: Path) -> Path:
     path = tmp_path / "storage"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+@pytest.fixture(scope="session")
+def fixtures(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    from tests.fixtures.build import build_all
+
+    directory = tmp_path_factory.mktemp("fixtures")
+    generated = build_all(directory)
+    # Evita volver a generar el PDF escaneado (6 MB) en cada sesión si ya existe.
+    return generated
+
+
+@pytest.fixture
+def worker_settings(tmp_path: Path) -> Settings:
+    return make_settings(tmp_path, WORKER_ENABLED=True, WATCHER_ENABLED=False)
+
+
+@pytest.fixture
+def worker_client(worker_settings: Settings) -> Iterator[TestClient]:
+    app = create_app(worker_settings)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def wait_for_status(client: TestClient, doc_id: str, expected: str = "READY", timeout: float = 90.0) -> dict:
+    import time
+
+    deadline = time.monotonic() + timeout
+    last: dict = {}
+    while time.monotonic() < deadline:
+        response = client.get(f"/api/v1/documents/{doc_id}")
+        if response.status_code == 200:
+            last = response.json()["document"]
+            if last["status"] == expected:
+                return last
+            if last["status"] in {"ERROR", "CANCELLED"} and expected != last["status"]:
+                raise AssertionError(f"Documento en estado {last['status']}: {last.get('error')}")
+        time.sleep(0.2)
+    raise AssertionError(f"Timeout esperando {expected}; último estado: {last.get('status')}")
+
+
+def upload_fixture(client: TestClient, path: Path, filename: str | None = None):
+    with path.open("rb") as handle:
+        return client.post(
+            "/api/v1/ingestion/upload",
+            files={"file": (filename or path.name, handle, "application/octet-stream")},
+        )

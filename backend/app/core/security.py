@@ -190,7 +190,9 @@ def validate_upload(
         "pdf": "application/pdf",
         "epub": "application/epub+zip",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    }.get(fmt, TEXT_MIME[fmt])
+    }.get(fmt)
+    if mime is None:
+        mime = TEXT_MIME[fmt]
     return FileInfo(fmt, mime, digest, size, sanitize_filename(original_name))
 
 
