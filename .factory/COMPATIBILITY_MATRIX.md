@@ -37,7 +37,8 @@
 | 002 | `002_entity_merges.sql` | fusiones de entidades auditables | Estable |
 | 003 | `003_admin_sessions.sql` | sesiones admin + CSRF | Estable |
 | 004 | `004_metric_samples.sql` | histórico de métricas | Estable |
-| 005+ | *(pendiente V3)* | claims/memoria/registro | Debe ser aditiva y con checksum |
+| 005 | `005_artifact_registry.sql` | registro unificado + activaciones | Estable (V3) |
+| 006+ | *(pendiente V3)* | memoria de conocimiento | Debe ser aditiva y con checksum |
 
 **Invariante:** `app/db/migrate.py` verifica checksum; una migración aplicada no
 puede modificarse. Cualquier cambio de esquema V3 requiere un archivo nuevo.

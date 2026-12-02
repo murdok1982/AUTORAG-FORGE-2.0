@@ -13,6 +13,7 @@ from app.api.routes import (
     ingestion,
     insights,
     maintenance,
+    registry,
     session,
     settings,
     system,
@@ -29,4 +30,5 @@ api_router.include_router(insights.router)
 api_router.include_router(chat.router)
 api_router.include_router(evaluation.router)
 api_router.include_router(maintenance.router)
+api_router.include_router(registry.router)
 api_router.include_router(ws.router)

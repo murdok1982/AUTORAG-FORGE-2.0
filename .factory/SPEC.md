@@ -127,6 +127,8 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
     - *Verification Test:* `backend/tests/unit/test_claims.py`
   - [x] **AC-40:** Cada consulta genera un plan de recuperación justificado (intención, complejidad, etapas activas) visible en query y SSE; el planner no altera pesos de fusión sin evidencia medida.
     - *Verification Test:* `backend/tests/unit/test_planner.py` y `backend/tests/integration/test_planner_api.py`
+  - [x] **AC-42:** Existe un registro unificado de modelos, embeddings, parsers, chunking, índices y datasets con checksum inmutable, activación y rollback auditables; activar embeddings de dimensión distinta exige reindexación explícita.
+    - *Verification Test:* `backend/tests/integration/test_registry.py`
 
 ### Feature 7: Evaluación (`ENGINE 05`)
 - **REQ-07:** Laboratorio con datasets, métricas de recuperación/generación y benchmarks repetibles.

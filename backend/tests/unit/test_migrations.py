@@ -11,7 +11,13 @@ from app.db.migrate import migrate
 def test_migrations_apply_and_are_idempotent(tmp_path: Path) -> None:
     db = Database(tmp_path / "app.db")
     applied = migrate(db)
-    assert applied == ["001_init", "002_entity_merges", "003_admin_sessions", "004_metric_samples"]
+    assert applied == [
+        "001_init",
+        "002_entity_merges",
+        "003_admin_sessions",
+        "004_metric_samples",
+        "005_artifact_registry",
+    ]
     assert migrate(db) == []
     tables = {
         row["name"]

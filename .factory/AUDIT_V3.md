@@ -53,7 +53,7 @@ automatizada ejecutada), **VERIFIED** (prueba + inspección independiente),
 | NLI / cross-encoder real | **NOT_IMPLEMENTED** | No hay modelo NLI local; el nivel 3 es léxico y se declara |
 | Multimodal VLM | PARTIALLY_IMPLEMENTED | Ruta VLM opcional existe; no hay corpus VLM verificable en este entorno |
 | Memoria de conocimiento (Engine 10) | **NOT_IMPLEMENTED** | No hay almacén de memoria con procedencia y caducidad |
-| Model/Index Registry (Engine 12) | PARTIALLY_IMPLEMENTED | Versionado de colecciones y modelos; sin registro unificado con rollback de modelo |
+| Model/Index Registry (Engine 12) | **IMPLEMENTED + TESTED (V3)** | `artifact_registry` + activación/rollback; 9 pruebas |
 | Resource Intelligence (Engine 11) | PARTIALLY_IMPLEMENTED | Perfiles y backpressure; benchmarks hasta 100k, no 250k/500k/1M |
 
 ## 2. Hallazgos críticos (Fase 0 → 1)

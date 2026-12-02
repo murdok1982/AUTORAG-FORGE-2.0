@@ -18,6 +18,7 @@ from app.db.repositories.documents import DocumentRepository
 from app.db.repositories.graph import GraphRepository
 from app.db.repositories.indexing import IndexVersionRepository, OutboxRepository
 from app.db.repositories.jobs import JobRepository
+from app.db.repositories.registry import ArtifactRegistryRepository, seed_registry
 from app.db.repositories.sessions import SessionRepository
 from app.db.repositories.settings import AuditRepository, SettingsRepository
 from app.llm.ollama import OllamaClient
@@ -53,6 +54,7 @@ class ServiceContainer:
         self.history = MetricsHistory(self.db)
         self.outbox = OutboxRepository(self.db)
         self.index_versions = IndexVersionRepository(self.db)
+        self.artifacts = ArtifactRegistryRepository(self.db)
 
         # Servicios de motores (se asignan al construirse, sin ciclos).
         self.assets: Any = None
@@ -91,6 +93,7 @@ class ServiceContainer:
         )
         self.sessions.purge_expired()
         await self._refresh_model_registry()
+        seed_registry(self)
         self._started = True
         logger.info(
             "Contenedor iniciado",

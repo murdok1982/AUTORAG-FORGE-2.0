@@ -800,7 +800,17 @@
 - [ ] **V3-010** Evaluation Lab ampliado con benchmarks reproducibles y regresiones.
 - [ ] **V3-011** Memoria de conocimiento con procedencia, caducidad y auditoría.
 - [ ] **V3-012** Resource Intelligence: backpressure medido y benchmarks 250k/500k.
-- [ ] **V3-013** Model & Index Registry unificado con rollback.
+- [x] **V3-013** Model & Index Registry unificado con rollback.
+  - **Agente:** @chief-architect + @backend-engineer
+  - **Archivos:** `db/migrations/005_artifact_registry.sql`,
+    `db/repositories/registry.py`, `api/routes/registry.py`, `core/container.py`,
+    `tests/integration/test_registry.py`
+  - **Criterios:** identidad inmutable por checksum; activación por tipo con
+    historial; rollback re-activando la versión previa; embeddings de dimensión
+    distinta marcan `requires_reindex`; seed idempotente de parsers, chunking,
+    modelos, índice y datasets.
+  - **Verificación:** 9 pruebas PASS; suite 335 PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
 - [ ] **V3-014** Intelligence Workspace: Evidence Explorer, Agent Monitor, Benchmarks.
 - [ ] **V3-015** Security hardening: cifrado en reposo, SBOM y supply chain.
 - [ ] **V3-016** SDK Python tipado para integraciones locales.
