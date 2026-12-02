@@ -787,7 +787,16 @@
 - [ ] **V3-006** Chunking adaptativo por formato/estructura con experimentos.
 - [ ] **V3-007** Grafo temporal: intervalos de validez y contradicciones temporales.
 - [ ] **V3-008** Orquestador multiagente con supervisor, presupuesto y límites.
-- [ ] **V3-009** Parsers HTML/CSV/XLSX/PPTX/JSON/XML en el registro extensible.
+- [x] **V3-009** Parsers HTML/CSV/XLSX/PPTX/JSON/XML en el registro extensible.
+  - **Agente:** @multimodal-engineer + @backend-engineer
+  - **Archivos:** `backend/app/ingestion/parsers/structured.py`, `registry.py`,
+    `core/security.py`, `api/routes/ingestion.py`, `api/routes/documents.py`,
+    `tests/unit/test_structured_parsers.py`, `tests/integration/test_structured_ingestion.py`
+  - **Criterios:** detección por contenido (no extensión), rechazo de ZIP
+    disfrazado y XML con entidades, límites de filas/columnas/tamaño, ingesta
+    end-to-end con chunks.
+  - **Verificación:** 11 pruebas unitarias + 5 de integración; suite 326 PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
 - [ ] **V3-010** Evaluation Lab ampliado con benchmarks reproducibles y regresiones.
 - [ ] **V3-011** Memoria de conocimiento con procedencia, caducidad y auditoría.
 - [ ] **V3-012** Resource Intelligence: backpressure medido y benchmarks 250k/500k.

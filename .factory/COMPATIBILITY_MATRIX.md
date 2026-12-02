@@ -82,7 +82,7 @@ puede modificarse. Cualquier cambio de esquema V3 requiere un archivo nuevo.
 | DOCX | python-docx | Verificado | — |
 | TXT | charset-normalizer | Verificado | — |
 | Markdown | parser propio | Verificado | — |
-| HTML local / CSV / XLSX / PPTX / JSON / XML | **No implementado** | — | Requiere parser V3 (Engine 01) |
+| HTML local / CSV / XLSX / PPTX / JSON / XML | **Implementado (V3)** | Detección por contenido y límites | Sin macros ni evaluación de fórmulas |
 | Imágenes | OCR/VLM opcional | Parcial | Sin VLM → solo OCR/metadatos |
 
 ## 8. Reglas de compatibilidad para V3

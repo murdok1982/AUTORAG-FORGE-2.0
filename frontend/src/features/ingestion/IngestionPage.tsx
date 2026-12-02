@@ -40,7 +40,7 @@ interface UploadItem {
   message?: string;
 }
 
-const FORMATS = ["PDF", "EPUB", "DOCX", "TXT", "MD"];
+const FORMATS = ["PDF", "EPUB", "DOCX", "TXT", "MD", "HTML", "CSV", "JSON", "XML", "XLSX", "PPTX"];
 
 function StageList({ job }: { job: Job }) {
   return (
@@ -251,7 +251,7 @@ export default function IngestionPage() {
             ref={inputRef}
             type="file"
             multiple
-            accept=".pdf,.epub,.docx,.txt,.md,.markdown"
+            accept=".pdf,.epub,.docx,.txt,.md,.markdown,.html,.htm,.csv,.json,.xml,.xlsx,.pptx"
             className="hidden"
             onChange={(event) => {
               if (event.target.files) void uploadFiles(event.target.files);

@@ -58,6 +58,8 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
     - *Verification Test:* `backend/tests/e2e/test_formats.py::test_scanned_pdf_ocr`
   - [x] **AC-03:** EPUB, DOCX, TXT y Markdown se ingieren preservando metadatos y estructura (título/encabezados).
     - *Verification Test:* `backend/tests/e2e/test_formats.py::test_formats_pipeline`
+  - [x] **AC-41:** HTML local, CSV, JSON, XML, XLSX y PPTX se ingieren con detección por contenido, límites de estructura y degradación declarada (sin macros ni fórmulas).
+    - *Verification Test:* `backend/tests/unit/test_structured_parsers.py` y `backend/tests/integration/test_structured_ingestion.py`
   - [x] **AC-04:** Reimportar el mismo archivo no crea duplicados: responde `duplicate=true` y referencia el doc existente.
     - *Verification Test:* `backend/tests/integration/test_ingestion.py::test_duplicate_detection`
   - [x] **AC-05:** Un nombre con `../` o ruta absoluta se rechaza sin escribir fuera de `storage/`.

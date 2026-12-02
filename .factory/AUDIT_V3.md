@@ -33,6 +33,7 @@ automatizada ejecutada), **VERIFIED** (prueba + inspección independiente),
 |---|---|---|
 | Ingesta PDF/EPUB/DOCX/TXT/MD | VERIFIED | `tests/e2e/test_formats.py`, `tests/unit/test_parsers.py` |
 | OCR selectivo | TESTED | `tests/e2e/test_formats.py::test_scanned_pdf_ocr` (depende de RapidOCR instalado) |
+| Formatos estructurados | **IMPLEMENTED + TESTED (V3)** | HTML/CSV/JSON/XML/XLSX/PPTX; 16 pruebas; detección por contenido |
 | Sandbox de parsers | VERIFIED | `tests/security/test_parser_sandbox.py` |
 | SQLite WAL + FTS5 + migraciones | VERIFIED | `tests/unit/test_migrations.py` |
 | Qdrant local + versionado de colecciones | TESTED | `tests/integration/test_indexing.py` |

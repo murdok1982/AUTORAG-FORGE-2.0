@@ -28,6 +28,20 @@ async def formats() -> dict[str, Any]:
             },
             {"format": "txt", "mime": "text/plain", "notes": "detección de codificación"},
             {"format": "md", "mime": "text/markdown", "notes": "encabezados, tablas y fórmulas"},
+            {"format": "html", "mime": "text/html", "notes": "HTML local saneado"},
+            {"format": "csv", "mime": "text/csv", "notes": "tablas con delimitador detectado"},
+            {"format": "json", "mime": "application/json", "notes": "claves y valores aplanados"},
+            {"format": "xml", "mime": "application/xml", "notes": "XML sin entidades ni DTD"},
+            {
+                "format": "xlsx",
+                "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "notes": "hojas y valores almacenados (sin evaluar fórmulas)",
+            },
+            {
+                "format": "pptx",
+                "mime": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                "notes": "texto de diapositivas",
+            },
         ],
         "max_size_mb": 200,
     }
