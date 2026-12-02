@@ -182,14 +182,18 @@ El cliente debe reemplazar el texto acumulado por `done.answer` (puede contener 
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| GET | `/graph` | Nodos/aristas con filtros `entity_type,relation_type,community,q,limit` |
-| GET | `/graph/subgraph?entity_id=&depth=1..2` | Vecindario |
+| GET | `/graph` | Nodos/aristas con filtros `entity_type,relation_type,community,q,as_of,limit` |
+| GET | `/graph/subgraph?entity_id=&depth=1..2&as_of=` | Vecindario |
 | GET | `/graph/communities` | Comunidades + miembros |
 | POST | `/graph/communities/rebuild` **[admin]** | Recalcular |
 | GET | `/graph/path?source=&target=` | Camino más corto con evidencia |
 | GET | `/graph/centrality` | Centralidad y puentes |
 | GET | `/entities?q=&type=&page=` | Búsqueda |
 | GET | `/entities/{id}` | Ficha + menciones + relaciones + documentos |
+| GET | `/entities/{id}/history?limit=` | Cronología de relaciones y afirmaciones con validez |
+| GET | `/relations?as_of=` | Relaciones filtradas por fecha de corte |
+| PATCH | `/relations/{id}/validity` **[admin]** | Fija `valid_from`/`valid_to` |
+| PATCH | `/claims/{id}/validity` **[admin]** | Fija validez de una afirmación |
 | POST | `/entities/{id}/merge` **[admin]** | Fusión reversible |
 | POST | `/entities/merges/{merge_id}/revert` **[admin]** | Deshacer |
 | GET | `/relations?type=&doc_id=` | Relaciones con evidencia |
