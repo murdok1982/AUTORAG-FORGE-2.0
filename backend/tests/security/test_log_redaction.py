@@ -51,3 +51,17 @@ def test_no_absolute_home_paths_in_health(client) -> None:
     response = client.get("/api/v1/system/health")
     assert response.status_code == 200
     assert "/home/" not in json.dumps(response.json())
+
+
+def test_health_and_logs_do_not_disclose_absolute_paths(client) -> None:
+    import json
+
+    health = client.get("/api/v1/system/health")
+    logs = client.get("/api/v1/system/logs?lines=5")
+    assert health.status_code == 200
+    assert logs.status_code == 200
+    for payload in (health.json(), logs.json()):
+        serialized = json.dumps(payload)
+        assert "/home/" not in serialized
+        assert "/tmp/" not in serialized
+    assert logs.json()["file"] == "app.log"

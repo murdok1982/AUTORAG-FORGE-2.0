@@ -212,9 +212,9 @@ async def logs(
 ) -> dict[str, Any]:
     path = container.settings.logs_path / "app.log"
     if not path.exists():
-        return {"lines": [], "path": str(path)}
+        return {"lines": [], "file": path.name}
     content = path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
-    return {"lines": [redact(line)[:2000] for line in content], "path": str(path)}
+    return {"lines": [redact(line)[:2000] for line in content], "file": path.name}
 
 
 @router.get("/system/integrity")

@@ -242,7 +242,6 @@ class VectorStore:
     def health(self) -> dict[str, Any]:
         return {
             "available": self.available,
-            "path": str(self.path),
             "error": self.error,
             "collections": self.list_collections(),
         }
