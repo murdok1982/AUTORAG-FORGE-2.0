@@ -80,3 +80,25 @@ bash scripts/frontend.sh e2e
 - Frontend: **16 passed** (5 archivos), typecheck/lint/build OK, Playwright 1/1.
 - `pip-audit`: 0 vulnerabilidades.
 - `npm audit`: 4 LOW (KaTeX; sin ruta de explotación conocida en este uso).
+
+---
+
+## Ampliación V3 (2026-12-02)
+
+| Área | Pruebas nuevas | Qué demuestran |
+|---|---|---|
+| Citas | `test_citations.py`, `test_citation_parity.py` | CIT inexistentes neutralizados; normal y SSE idénticos |
+| Claims | `test_claims.py` | 3 niveles, tipos, sin evidencia no es FACT, cita final unida |
+| Planner | `test_planner.py`, `test_planner_api.py` | intención/complejidad y plan visible |
+| Agentes | `test_agents.py` | presupuesto, scope bloqueante, calidad separada |
+| Chunking | `test_chunking_policy.py` | perfiles por formato/densidad/contexto |
+| Ingesta | `test_structured_parsers.py`, `test_structured_ingestion.py` | 6 formatos nuevos con detección por contenido |
+| Grafo | `test_graph.py` | validez temporal, `as_of`, historial |
+| Evaluación | `test_metrics.py`, `test_evaluation.py` | claim support/partial/unsupported persistidos |
+| Registro | `test_registry.py` | checksum inmutable, activación y rollback |
+| Memoria | `test_memory.py` | procedencia obligatoria, TTL, olvido auditado |
+| SDK/SBOM | `test_sdk.py`, `test_sbom.py` | cliente loopback y CycloneDX local |
+| Resiliencia | `test_watcher.py`, `test_events.py`, `test_ws.py`, `test_backup_cli.py` | formatos, bus, WS y CLI |
+
+Regla mantenida: ninguna capacidad se marca verificada sin una prueba
+ejecutada; las brechas (NLI real, cobertura 90 %, escala >250k) se declaran.
