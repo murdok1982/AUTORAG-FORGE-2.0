@@ -227,6 +227,8 @@ class ChatAnswer:
     coverage: float = 0.0
     message_id: str | None = None
     conversation_id: str | None = None
+    claims: list[dict[str, Any]] = field(default_factory=list)
+    claim_summary: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -236,6 +238,8 @@ class ChatAnswer:
             "answer_engine": self.engine,
             "model": self.model,
             "citations": [citation.to_dict() for citation in self.citations],
+            "claims": self.claims,
+            "claim_summary": self.claim_summary,
             "retrieval": self.retrieval,
             "limitations": self.limitations,
             "latency_ms": self.latency_ms,

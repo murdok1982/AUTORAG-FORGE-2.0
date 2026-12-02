@@ -68,6 +68,9 @@ async def test_normal_and_stream_reject_fabricated_markers(
     )
     assert [item["citation_id"] for item in stream_citations] == valid_ids
     assert done["invalid_citations"] == ["CIT-999"]
+    assert answer.claims and answer.claim_summary["total"] >= 1
+    assert done["claims"] == answer.claims
+    assert done["claim_summary"] == answer.claim_summary
 
 
 async def test_stream_persists_invalid_citations_meta(

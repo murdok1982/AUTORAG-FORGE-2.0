@@ -15,6 +15,7 @@ from app.graph.builder import GraphService
 from app.graph.extractor import normalize_name
 from app.rag.answer import AnswerEngine
 from app.rag.citations import build_citations, extract_markers, filter_cited, validate_all
+from app.rag.claims import claim_summary, verify_claims
 from app.rag.retrieval import RetrievalService, ScopeFilter
 
 logger = logging.getLogger(__name__)
@@ -37,11 +38,12 @@ class RagService:
         docs: dict[str, dict[str, Any]],
         question: str,
         limitations: list[str],
-    ) -> tuple[list[Any], str, list[str], list[str]]:
+    ) -> tuple[list[Any], str, list[str], list[str], list[dict[str, Any]], dict[str, Any]]:
         """Post-proceso único de citas para consulta normal y streaming SSE.
 
         Centralizar esta lógica garantiza que ambas rutas apliquen exactamente
-        las mismas reglas de validación, neutralización y listado de fuentes.
+        las mismas reglas de validación, neutralización, listado de fuentes y
+        verificación de afirmaciones.
         """
         citations = build_citations(chunks, query=question, limit=10)
         known_ids = {citation.citation_id for citation in citations}
@@ -68,7 +70,21 @@ class RagService:
             limitations.append(
                 "La respuesta no aportó referencias verificables: no se adjuntaron fuentes."
             )
-        return selected, final_text, invalid, limitations
+        claims = verify_claims(final_text, valid, chunk_map_all, docs)
+        summary = claim_summary(claims)
+        if summary["unsupported"]:
+            limitations.append(
+                f"{summary['unsupported']} de {summary['total']} afirmaciones no alcanzan "
+                "respaldo léxico suficiente en la evidencia citada."
+            )
+        return (
+            selected,
+            final_text,
+            invalid,
+            limitations,
+            [claim.to_dict() for claim in claims],
+            summary,
+        )
 
     async def query(
         self,
@@ -118,7 +134,7 @@ class RagService:
         )
         for chunk in chunks:
             chunk.setdefault("_score", 0.0)
-        selected, answer_text, invalid, limitations = self._finalize(
+        selected, answer_text, invalid, limitations, claims, summary = self._finalize(
             generation["answer"],
             chunks,
             chunk_map_all,
@@ -137,6 +153,8 @@ class RagService:
                 "model": generation["model"],
                 "coverage": retrieval["coverage"],
                 "invalid_citations": invalid,
+                "claims": claims,
+                "claim_summary": summary,
             },
         )
         self.container.chat.save_citations(
@@ -154,6 +172,8 @@ class RagService:
             coverage=float(retrieval["coverage"]),
             message_id=str(assistant["id"]),
             conversation_id=conversation_id,
+            claims=claims,
+            claim_summary=summary,
         )
         return answer
 
@@ -212,7 +232,7 @@ class RagService:
                 yield event
             if completed is None:
                 raise RuntimeError("El generador no produjo respuesta final")
-            selected, final_text, invalid, limitations = self._finalize(
+            selected, final_text, invalid, limitations, claims, summary = self._finalize(
                 completed["answer"],
                 chunks,
                 chunk_map_all,
@@ -231,6 +251,8 @@ class RagService:
                     "model": completed.get("model"),
                     "coverage": retrieval["coverage"],
                     "invalid_citations": invalid,
+                    "claims": claims,
+                    "claim_summary": summary,
                 },
             )
             self.container.chat.save_citations(
@@ -249,6 +271,8 @@ class RagService:
                     "limitations": limitations,
                     "latency_ms": round((time.perf_counter() - start) * 1000, 1),
                     "invalid_citations": invalid,
+                    "claims": claims,
+                    "claim_summary": summary,
                 },
             }
         except Exception as exc:
