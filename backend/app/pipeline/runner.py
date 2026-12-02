@@ -21,6 +21,7 @@ from app.ingestion.parsers.base import ParseError
 from app.ingestion.parsers.registry import get_parser
 from app.ingestion.service import IngestionService
 from app.pipeline.chunking import CHUNKING_VERSION, Chunker
+from app.pipeline.chunking_policy import build_chunker
 from app.pipeline.crosslink import CrossLinkService
 from app.pipeline.indexing import IndexingService
 from app.pipeline.summarize import SummaryService
@@ -233,7 +234,11 @@ class PipelineRunner:
 
         raw = await asyncio.to_thread(parsed_path.read_text, "utf-8")
         parsed = ParsedDocument.from_dict(json.loads(raw))
-        chunker = Chunker(version=CHUNKING_VERSION)
+        chunker, profile = build_chunker(
+            parsed,
+            context_budget=self.settings.ollama_num_ctx,
+            embedding_model=self.container.embeddings.version,
+        )
         result = chunker.chunk(doc["id"], parsed)
         if not result.chunks:
             raise StageFailed("El chunking no produjo fragmentos")
@@ -248,12 +253,13 @@ class PipelineRunner:
                 )
         self.container.chunks.bulk_insert([chunk.to_row() for chunk in result.chunks])
         self.container.documents.update(
-            doc["id"], chunking_version=CHUNKING_VERSION, status="PROCESSING"
+            doc["id"], chunking_version=profile.version, status="PROCESSING"
         )
         return {
             "chunks": len(result.chunks),
             "chapters": len(result.chapters),
-            "chunking_version": CHUNKING_VERSION,
+            "chunking_version": profile.version,
+            "chunking_profile": profile.to_dict(),
         }
 
     async def _stage_index(
