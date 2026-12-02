@@ -74,7 +74,7 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con una col
 | **10 · Memory & Evolution** | Memoria con procedencia, TTL y auditoría; no se usa como evidencia | migración 006, 10 pruebas |
 | **12 · Model & Index Registry** | Artefactos inmutables por checksum, activación y rollback | migración 005, 9 pruebas |
 
-Estados honestos: el respaldo semántico de claims es **léxico** (`lexical_overlap`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global de pruebas es 84 %, no 90 %. Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE.md` y `.factory/TECHNICAL_DEBT.md`.
+Estados honestos: el respaldo semántico de claims es **léxico** (`lexical_overlap`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global de pruebas es 85 %, no 90 %. Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE.md` y `.factory/TECHNICAL_DEBT.md`.
 
 ### Seguridad por diseño
 
@@ -274,7 +274,7 @@ AUTORAG-FORGE-2.0/
 | Comprobación | Comando | Resultado |
 | --- | --- | --- |
 | Backend (269 tests) | `cd backend && uv run pytest -q` | **269 passed** en ~39 s |
-| Cobertura | `uv run pytest --cov=app` | **84 %** (6 774 statements) |
+| Cobertura | `uv run pytest --cov=app` | **85 %** (7 726 statements) |
 | Lint backend | `uv run ruff check app tests` | 0 errores |
 | Tipos backend | `uv run mypy app` | 0 errores (84 módulos) |
 | Frontend tipos/lint | `bash scripts/frontend.sh typecheck && … lint` | 0 errores |
@@ -361,7 +361,7 @@ make audit          # pip-audit + npm audit
 - **Un solo proceso**: Qdrant embebido no admite escritores multiproceso. Para bibliotecas muy grandes, usar Qdrant server local (el adaptador está aislado en `app/vector/store.py`).
 - **Escalado léxico:** FTS5+BM25 es lineal con las coincidencias; medido 208,6 ms p95 a 100k chunks. Para >250k se requiere sharding/motor léxico dedicado (T-072); no se declara soporte de 1M chunks.
 - **Sandbox sin namespace de red:** los parsers no reciben URLs ni credenciales, pero no hay aislamiento de red por namespace (T-073).
-- **Cobertura 84%:** por debajo del objetivo 85%; los módulos críticos están entre 82% y 98%. No se rebajaron pruebas.
+- **Cobertura 85%:** por debajo del objetivo 90% de V3; los módulos nuevos están entre 81% y 99%. No se rebajaron pruebas.
 - **No multiusuario**: pensado para un operador local; no exponer en `0.0.0.0` sin autenticación de proxy.
 
 ---

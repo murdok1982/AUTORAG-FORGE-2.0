@@ -7,8 +7,8 @@
 | ID | Deuda | Evidencia | Impacto | Prioridad | Fase de pago |
 |---|---|---|---|---|---|
 | TD-01 | Referencias `Verification Test` de `SPEC.md` no resolubles | 28/43 referencias no encontraban archivo/función | Estados SDD no auditables | P0 | 1 |
-| TD-02 | Cobertura global 83 % (< 90 %) | `pytest --cov=app` | Riesgo de regresión | P1 | 1–14 |
-| TD-03 | `app/rag/citations.py` con ramas sin cubrir (58 % baseline) | coverage pre-V3 | Integridad de citas crítica | P1 | Parcialmente pagada |
+| TD-02 | Cobertura global 85 % (< 90 %) | `pytest --cov=app` | Riesgo de regresión | P1 | 1–14 |
+| TD-03 | `app/rag/citations.py` al 83 % (58 % baseline) | coverage V3 | Integridad de citas crítica | P1 | Parcialmente pagada |
 | TD-04 | Ausencia de Query Planner adaptativo | `RagService` usa una combinación fija | No hay justificación por consulta | P1 | 3 |
 | TD-05 | Nivel 3 de claims es léxico, no NLI | `claims.py` `method=lexical_overlap` | Respaldo semántico aproximado | P1 (declarado) | 2/5 |
 | TD-06 | No hay reranker cross-encoder local real | `llm/rerank.py` heurístico o LLM | Ranking subóptimo | P2 | 3 |

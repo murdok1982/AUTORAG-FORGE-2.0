@@ -26,7 +26,7 @@
 | Backend | **287 passed** |
 | Lint | All checks passed |
 | Tipos | Success: 91 source files |
-| Cobertura total | **84 %** (6929 stmts, 1104 miss) |
+| Cobertura total | **84 %** en `f7aa5bb`; **85 %** al cierre de V3 (7726 stmts, 1168 miss) |
 | `app/rag/claims.py` | **99 %** (nuevo) |
 | `app/rag/citations.py` | **83 %** (antes 58 %) |
 | `app/rag/service.py` | **82 %** (antes 76 %) |
@@ -86,5 +86,5 @@ El baseline se considera **válido** porque:
 - [x] La cobertura se midió con `--cov` y se registran sus brechas.
 - [x] El frontend se verificó con typecheck, lint, unit y build.
 - [x] Las limitaciones del entorno están explícitas.
-- [ ] Cobertura global 90 % (objetivo, no alcanzado: 84 %).
+- [ ] Cobertura global 90 % (objetivo, no alcanzado: 85 % tras V3).
 - [ ] Referencias SDD 100 % resolubles (en curso: V3-004).

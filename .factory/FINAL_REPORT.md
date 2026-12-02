@@ -287,7 +287,7 @@ IMPLEMENTADO Y VERIFICADO EN V3
   ✓ SPEC.md sin referencias de verificación no resolubles
 
 ABIERTO / DECLARADO
-  · Cobertura global 84 % < 90 % (TECHNICAL_DEBT TD-02)
+  · Cobertura global 85 % < 90 % (TECHNICAL_DEBT TD-02)
   · NLI real / cross-encoder (nivel 3 es léxico)
   · Grafo temporal, multiagente, benchmarks 250k+, cifrado en reposo, SDK
   · Agent Monitor y Benchmark UI pendientes (V3-014 parcial)
