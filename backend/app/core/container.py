@@ -183,7 +183,7 @@ class ServiceContainer:
         )
         return {
             "status": "degraded" if degraded else "ok",
-            "version": "2.0.0",
+            "version": "3.0.0",
             "started_at": datetime.fromtimestamp(self.started_at, UTC).isoformat(),
             "uptime_s": round(time.time() - self.started_at, 1),
             "engines": engine_states,

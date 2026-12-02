@@ -125,7 +125,7 @@ class BackupService:
             manifest = {
                 "backup_id": destination.name,
                 "created_at": utcnow(),
-                "app_version": "2.0.0",
+                "app_version": "3.0.0",
                 "sqlite_integrity": integrity,
                 "qdrant_snapshot": qdrant_ok,
                 "counts": counts,

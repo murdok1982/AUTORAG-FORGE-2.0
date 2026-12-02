@@ -54,8 +54,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.info("AutoRAG-Forge detenido")
 
     app = FastAPI(
-        title="AutoRAG-Forge 2.0",
-        version="2.0.0",
+        title="AutoRAG-Forge 3.0",
+        version="3.0.0",
         description=(
             "Plataforma local de inteligencia documental: ingesta, indexación híbrida, "
             "GraphRAG, evaluación y trazabilidad de citas."
@@ -158,7 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         html = (
             "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
             "<title>AutoRAG-Forge API</title></head><body>"
-            "<h1>AutoRAG-Forge 2.0 — API v1</h1>"
+            "<h1>AutoRAG-Forge 3.0 — API v1</h1>"
             f"<p>OpenAPI: <a href='/api/v1/openapi.json'>/api/v1/openapi.json</a></p>"
             f"<ul>{''.join(rows)}</ul></body></html>"
         )
@@ -177,7 +177,7 @@ def _mount_frontend(app: FastAPI) -> None:
             return FileResponse(index)
         return JSONResponse(
             {
-                "name": "AutoRAG-Forge 2.0",
+                "name": "AutoRAG-Forge 3.0",
                 "status": "api-only",
                 "openapi": "/api/v1/openapi.json",
                 "message": "Frontend no compilado. Ejecuta: cd frontend && npm run build",

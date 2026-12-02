@@ -125,8 +125,8 @@ async def history(
 async def info(container: ServiceContainer = Depends(get_container)) -> dict[str, Any]:
     settings: Settings = container.settings
     return {
-        "name": "AutoRAG-Forge 2.0",
-        "version": "2.0.0",
+        "name": "AutoRAG-Forge 3.0",
+        "version": "3.0.0",
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "repo_root": str(REPO_ROOT),
@@ -257,8 +257,8 @@ async def export_diagnostics(
     settings = container.settings
     health_data = await container.health()
     info_data = {
-        "name": "AutoRAG-Forge 2.0",
-        "version": "2.0.0",
+        "name": "AutoRAG-Forge 3.0",
+        "version": "3.0.0",
         "python": sys.version.split()[0],
         "platform": platform.platform(),
     }

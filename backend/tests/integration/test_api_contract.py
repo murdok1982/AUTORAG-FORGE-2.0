@@ -7,7 +7,7 @@ def test_openapi_exposed(client: TestClient) -> None:
     response = client.get("/api/v1/openapi.json")
     assert response.status_code == 200
     schema = response.json()
-    assert schema["info"]["title"] == "AutoRAG-Forge 2.0"
+    assert schema["info"]["title"] == "AutoRAG-Forge 3.0"
     assert "/api/v1/system/health" in schema["paths"]
 
 

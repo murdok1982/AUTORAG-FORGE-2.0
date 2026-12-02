@@ -1,4 +1,4 @@
-"""Configuración tipada de AutoRAG-Forge 2.0."""
+"""Configuración tipada de AutoRAG-Forge 3.0."""
 
 from __future__ import annotations
 

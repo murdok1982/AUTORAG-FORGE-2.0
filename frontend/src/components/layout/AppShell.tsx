@@ -126,7 +126,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <p className="px-1 font-mono text-[9px] leading-relaxed text-[var(--text-dim)]">
           100% local · sin telemetría
           <br />
-          v2.0.0 · loopback
+          v3.0.0 · loopback
         </p>
       </div>
     </div>

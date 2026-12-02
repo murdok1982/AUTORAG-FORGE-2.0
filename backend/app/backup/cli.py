@@ -37,7 +37,7 @@ async def _run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Backups de AutoRAG-Forge 2.0")
+    parser = argparse.ArgumentParser(description="Backups de AutoRAG-Forge 3.0")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("create")
     sub.add_parser("list")

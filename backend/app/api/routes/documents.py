@@ -261,7 +261,7 @@ async def export_dossier(
             "Las citas de este dossier proceden de chunks verificados con hash y páginas "
             "persistentes en la base de datos local.",
             "",
-            f"Generado por AutoRAG-Forge 2.0 — {doc['updated_at']}",
+            f"Generado por AutoRAG-Forge 3.0 — {doc['updated_at']}",
         ]
     )
     markdown = "\n".join(lines)
