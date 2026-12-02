@@ -110,3 +110,50 @@ $ npm audit --audit-level=high         # 4 LOW (katex), 0 HIGH/CRITICAL
 
 ### Riesgos abiertos
 R-20..R-27 (ver `RISK_REGISTER.md`); ninguno CRITICAL/HIGH.
+
+---
+
+## Iteración V3 — 2026-12-02
+
+### Objetivo
+Auditar el baseline real y evolucionar hacia 3.0 con correcciones verificables,
+sin reescribir lo que funcionaba y sin declarar capacidades no demostradas.
+
+### Cambios entregados (commits)
+| Commit | Entrega |
+|---|---|
+| `ce9c544` | Citas: CIT inexistentes neutralizados + paridad normal/SSE |
+| `f7aa5bb` | Claims atómicos con verificación niveles 1/2/3 |
+| `ea15dba` | Auditoría, baseline, riesgos, deuda y compatibilidad |
+| `d85ca9f` | SPEC sin referencias falsas + pruebas faltantes |
+| `f3fbf80` | Query Planner adaptativo justificado |
+| `07e87b4` | Parsers HTML/CSV/JSON/XML/XLSX/PPTX |
+| `7214a1f` | Identidad 3.0.0 |
+| `104e50f` | Model & Index Registry con rollback |
+| `2b3874b` | Memoria con procedencia, TTL y auditoría |
+| `4c1dfd1` | Panel de evidencia y plan en chat |
+| `42fb76e` | Chunking adaptativo |
+| `694876f` | Métricas de claims en evaluación |
+| `3ef39d2` | SDK Python tipado |
+| `b1601be` | SBOM CycloneDX local |
+| `5aa77dc` | Supervisor multiagente con bloqueo por scope |
+| `6e84b50` | Monitor de agentes en UI |
+| `cf990fa` | Grafo temporal (`as_of`, historial, validez) |
+| `16dc8e4` | Watcher cubre todos los formatos |
+| `bdc6129` | Pruebas de EventBus y WebSocket |
+| `63f8861` | Pruebas de CLI de backup |
+| `2881ac6` | UI de corte temporal e historial |
+
+### Verificación ejecutada
+```text
+backend: 379 passed · ruff OK · mypy OK (102 módulos)
+frontend: typecheck OK · eslint OK · 30 Vitest PASS · build OK
+SPEC: 0 referencias de verificación no resolubles
+migraciones: 001..008 aplicadas e idempotentes
+```
+
+### Brechas declaradas
+- Cobertura global 85 % (< 90 %).
+- Nivel 3 de claims es léxico, no NLI.
+- Contradicciones temporales semánticas y Agent routing por rol pendientes.
+- Sin cifrado en reposo.
