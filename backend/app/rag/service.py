@@ -16,6 +16,7 @@ from app.graph.extractor import normalize_name
 from app.rag.answer import AnswerEngine
 from app.rag.citations import build_citations, extract_markers, filter_cited, validate_all
 from app.rag.claims import claim_summary, verify_claims
+from app.rag.planner import RetrievalPlan, build_plan
 from app.rag.retrieval import RetrievalService, ScopeFilter
 
 logger = logging.getLogger(__name__)
@@ -106,14 +107,15 @@ class RagService:
         conversation_id = conversation["id"]
         self.container.chat.add_message(conversation_id, "user", question)
         scope_filter = ScopeFilter.from_dict(scope)
+        plan = self._plan(question, mode, scope_filter)
         retrieval = await self.retrieval.retrieve(
             question,
             scope=scope_filter,
-            use_rerank=mode != "CONTRADICTIONS",
+            plan=plan,
         )
         chunks = list(retrieval["chunks"])
         graph_evidence: list[dict[str, Any]] = []
-        if mode == "GRAPH_SYNTHESIS":
+        if mode == "GRAPH_SYNTHESIS" or plan.graph_expansion:
             chunks, graph_evidence = self._expand_graph(
                 question, chunks, scope_filter, retrieval["docs"]
             )
@@ -155,6 +157,7 @@ class RagService:
                 "invalid_citations": invalid,
                 "claims": claims,
                 "claim_summary": summary,
+                "plan": retrieval.get("plan"),
             },
         )
         self.container.chat.save_citations(
@@ -195,14 +198,18 @@ class RagService:
             conversation = self._conversation(conversation_id, question, mode, scope)
             conv_id = conversation["id"]
             self.container.chat.add_message(conv_id, "user", question)
+            scope_filter = ScopeFilter.from_dict(scope)
+            plan = self._plan(question, mode, scope_filter)
             retrieval = await self.retrieval.retrieve(
-                question, scope=ScopeFilter.from_dict(scope), use_rerank=mode != "CONTRADICTIONS"
+                question,
+                scope=scope_filter,
+                plan=plan,
             )
             chunks = list(retrieval["chunks"])
             graph_evidence: list[dict[str, Any]] = []
-            if mode == "GRAPH_SYNTHESIS":
+            if mode == "GRAPH_SYNTHESIS" or plan.graph_expansion:
                 chunks, graph_evidence = self._expand_graph(
-                    question, chunks, ScopeFilter.from_dict(scope), retrieval["docs"]
+                    question, chunks, scope_filter, retrieval["docs"]
                 )
             insights = (
                 self._relevant_insights(question, retrieval.get("scope_ids"))
@@ -281,6 +288,19 @@ class RagService:
                 "event": "error",
                 "data": {"message": "No se pudo completar la consulta", "code": type(exc).__name__},
             }
+
+    def _plan(
+        self, question: str, mode: str, scope_filter: ScopeFilter
+    ) -> RetrievalPlan:
+        settings = self.container.settings
+        top_k = int(self.container.settings_repo.get("rag_top_k", settings.rag_top_k))
+        return build_plan(
+            question,
+            settings,
+            mode=mode,
+            scope_active=scope_filter.active,
+            top_k=top_k,
+        )
 
     def _conversation(
         self,
@@ -413,4 +433,5 @@ class RagService:
             "warnings": retrieval["warnings"],
             "graph_used": bool(graph_evidence),
             "graph_evidence": graph_evidence[:15],
+            "plan": retrieval.get("plan"),
         }

@@ -48,7 +48,7 @@ automatizada ejecutada), **VERIFIED** (prueba + inspección independiente),
 | Backup/restore | VERIFIED | `tests/integration/test_backup.py` |
 | Frontend 7 vistas | PARTIALLY_IMPLEMENTED | Build y Vitest existentes; verificación en `BASELINE.md` |
 | Claim-level reasoning | **IMPLEMENTED + TESTED (V3)** | `app/rag/claims.py`, `tests/unit/test_claims.py` (10 pruebas) |
-| Query Planner adaptativo | **NOT_IMPLEMENTED** | No existe selección dinámica justificada por consulta |
+| Query Planner adaptativo | **IMPLEMENTED + TESTED (V3)** | `app/rag/planner.py`; 12 pruebas; plan visible en query y SSE |
 | NLI / cross-encoder real | **NOT_IMPLEMENTED** | No hay modelo NLI local; el nivel 3 es léxico y se declara |
 | Multimodal VLM | PARTIALLY_IMPLEMENTED | Ruta VLM opcional existe; no hay corpus VLM verificable en este entorno |
 | Memoria de conocimiento (Engine 10) | **NOT_IMPLEMENTED** | No hay almacén de memoria con procedencia y caducidad |

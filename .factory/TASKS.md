@@ -774,7 +774,16 @@
   - **Resultado:** 0 referencias no resolubles; commit `V3-004`.
   - **Estado:** `- [x]` · **Retries:** `0/3`
 
-- [ ] **V3-005** Query Planner adaptativo con justificación y métricas.
+- [x] **V3-005** Query Planner adaptativo con justificación y métricas.
+  - **Agente:** @rag-engineer
+  - **Archivos:** `backend/app/rag/planner.py`, `rag/retrieval.py`, `rag/service.py`,
+    `tests/unit/test_planner.py`, `tests/integration/test_planner_api.py`
+  - **Criterios:** intención y complejidad deterministas; plan expuesto en query y
+    SSE; etapas opcionales desactivadas en consultas simples; grafo solicitado
+    por intención relacional; sin cambios de pesos no medidos.
+  - **Verificación:** `uv run pytest tests/unit/test_planner.py
+    tests/integration/test_planner_api.py -q` (12 PASS) + suite 310 PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
 - [ ] **V3-006** Chunking adaptativo por formato/estructura con experimentos.
 - [ ] **V3-007** Grafo temporal: intervalos de validez y contradicciones temporales.
 - [ ] **V3-008** Orquestador multiagente con supervisor, presupuesto y límites.

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.container import ServiceContainer
+from app.rag.planner import RetrievalPlan
 
 logger = logging.getLogger(__name__)
 
@@ -153,43 +154,54 @@ class RetrievalService:
         top_k: int | None = None,
         candidates: int | None = None,
         scope: ScopeFilter | None = None,
-        use_rerank: bool = True,
+        use_rerank: bool | None = None,
         expand_neighbors: bool | None = None,
+        plan: RetrievalPlan | None = None,
     ) -> dict[str, Any]:
         settings = self.container.settings
-        top_k = top_k or int(
+        top_k = top_k or (plan.top_k if plan else None) or int(
             self.container.settings_repo.get("rag_top_k", settings.rag_top_k)
         )
-        candidates = candidates or max(settings.rag_candidates, top_k * 4)
+        candidates = candidates or (plan.candidates if plan else None) or max(
+            settings.rag_candidates, top_k * 4
+        )
+        if use_rerank is None:
+            use_rerank = plan.use_rerank if plan else True
         scope_ids = self.resolve_scope(scope)
         if scope_ids is not None and not scope_ids:
             return self._empty_result(
-                top_k, candidates, scope_ids, "El alcance seleccionado no contiene documentos"
+                top_k, candidates, scope_ids, "El alcance seleccionado no contiene documentos", plan
             )
         warnings: list[str] = []
-        bm25_rows = self.container.chunks.bm25(
-            question, limit=candidates, doc_ids=scope_ids
+        bm25_rows = (
+            self.container.chunks.bm25(question, limit=candidates, doc_ids=scope_ids)
+            if (plan is None or plan.use_bm25)
+            else []
         )
         bm25_ids = [row["id"] for row in bm25_rows]
         vector_ids: list[str] = []
         vector_scores: dict[str, float] = {}
-        try:
-            query_vector = await self.container.embeddings.embed_one(question[:4000])
-            hits = self.container.vector.search(
-                self.container.collection,
-                query_vector,
-                limit=candidates,
-                doc_ids=scope_ids,
-            )
-            vector_ids = [hit.chunk_id for hit in hits]
-            vector_scores = {hit.chunk_id: hit.score for hit in hits}
-        except Exception as exc:
-            warnings.append(f"Búsqueda vectorial no disponible: {type(exc).__name__}")
+        if plan is None or plan.use_vector:
+            try:
+                query_vector = await self.container.embeddings.embed_one(question[:4000])
+                hits = self.container.vector.search(
+                    self.container.collection,
+                    query_vector,
+                    limit=candidates,
+                    doc_ids=scope_ids,
+                )
+                vector_ids = [hit.chunk_id for hit in hits]
+                vector_scores = {hit.chunk_id: hit.score for hit in hits}
+            except Exception as exc:
+                warnings.append(f"Búsqueda vectorial no disponible: {type(exc).__name__}")
         fused = reciprocal_rank_fusion(
             [bm25_ids, vector_ids],
             k=settings.rag_rrf_k,
             limit=candidates,
-            weights=[settings.rag_bm25_weight, settings.rag_vector_weight],
+            weights=[
+                plan.bm25_weight if plan else settings.rag_bm25_weight,
+                plan.vector_weight if plan else settings.rag_vector_weight,
+            ],
         )
         chunk_ids = [chunk_id for chunk_id, _ in fused]
         chunk_map = self.container.chunks.by_ids(chunk_ids)
@@ -266,10 +278,16 @@ class RetrievalService:
             "warnings": warnings,
             "candidates": len(fused),
             "expanded": expanded,
+            "plan": plan.to_dict() if plan else None,
         }
 
     def _empty_result(
-        self, top_k: int, candidates: int, scope_ids: list[str], warning: str
+        self,
+        top_k: int,
+        candidates: int,
+        scope_ids: list[str],
+        warning: str,
+        plan: RetrievalPlan | None = None,
     ) -> dict[str, Any]:
         return {
             "bm25": [],
@@ -284,6 +302,7 @@ class RetrievalService:
             "warnings": [warning],
             "candidates": candidates,
             "expanded": 0,
+            "plan": plan.to_dict() if plan else None,
         }
 
     async def _rerank(

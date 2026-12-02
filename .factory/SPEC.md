@@ -123,6 +123,8 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
     - *Verification Test:* `backend/tests/integration/test_conversations.py`
   - [x] **AC-39:** Toda respuesta expone afirmaciones atómicas tipadas con estado de verificación; sin evidencia quedan en `INSUFFICIENT_EVIDENCE` y nunca se promocionan a `FACT`; el nivel 3 se declara `lexical_overlap`.
     - *Verification Test:* `backend/tests/unit/test_claims.py`
+  - [x] **AC-40:** Cada consulta genera un plan de recuperación justificado (intención, complejidad, etapas activas) visible en query y SSE; el planner no altera pesos de fusión sin evidencia medida.
+    - *Verification Test:* `backend/tests/unit/test_planner.py` y `backend/tests/integration/test_planner_api.py`
 
 ### Feature 7: Evaluación (`ENGINE 05`)
 - **REQ-07:** Laboratorio con datasets, métricas de recuperación/generación y benchmarks repetibles.
