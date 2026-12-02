@@ -1,14 +1,14 @@
-# AGENTS.md — AUTORAG-FORGE 2.0
+# AGENTS.md — AUTORAG-FORGE 3.0
 
 ## 1. Identidad del proyecto
-**AutoRAG-Forge 2.0** es una plataforma soberana de inteligencia documental, 100% local, nativa en Linux, sin Docker, sin APIs comerciales de IA y sin telemetría. Convierte bibliotecas documentales (PDF digital/escaneado, EPUB, DOCX, TXT, Markdown) en conocimiento estructurado, conectado, consultable y verificable mediante RAG híbrido, GraphRAG y modelos locales servidos por Ollama.
+**AutoRAG-Forge 3.0** es una plataforma soberana de inteligencia documental, 100% local, nativa en Linux, sin Docker, sin APIs comerciales de IA y sin telemetría. Convierte bibliotecas documentales (PDF digital/escaneado, EPUB, DOCX, TXT, Markdown, HTML, CSV, JSON, XML, XLSX, PPTX) en conocimiento estructurado, conectado, consultable y verificable mediante RAG híbrido, GraphRAG, verificación de afirmaciones y modelos locales servidos por Ollama.
 
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLite (WAL + FTS5), Qdrant local embebido, NetworkX, Ollama (HTTP local).
 - **Frontend:** React 18, TypeScript estricto, Vite, Tailwind CSS, TanStack Query, React Router, Cytoscape.js, react-markdown + remark-gfm/math + rehype-katex, lucide-react.
 - **Persistencia:** `storage/app.db` (fuente de verdad), `storage/qdrant_db` (índice vectorial reconstruible), `storage/library` (copias inmutables), `storage/assets` (figuras por SHA-256), `storage/backups`, `storage/logs`.
 
 ## 2. Arquitectura (resumen)
-Monolito modular con seis motores desacoplados por contratos Pydantic:
+Monolito modular con doce motores desacoplados por contratos Pydantic (04, 05, 10 y 12 ampliados en 3.0; 07 limitado a texto estructurado y 08 a métricas deterministas; 09 y 11 parciales y declarados):
 
 ```
 ENGINE 01 INGESTION   -> parsers, OCR, assets, validación, dedup

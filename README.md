@@ -1,6 +1,6 @@
-# AutoRAG-Forge 2.0
+# AutoRAG-Forge 3.0
 
-### Local Knowledge Intelligence Platform
+### Autonomous Local Knowledge Intelligence Engine
 
 **Convierte una biblioteca privada en conocimiento conectado, consultable y verificable — 100 % en tu máquina.**
 
@@ -12,9 +12,9 @@ Repositorio: <https://github.com/murdok1982/AUTORAG-FORGE-2.0>
 
 ## Qué es
 
-AutoRAG-Forge 2.0 es una plataforma de inteligencia documental que importa bibliotecas completas (PDF digital y escaneado, EPUB, DOCX, TXT, Markdown), comprende su contenido, lo indexa de forma híbrida (léxica + vectorial), construye un grafo de entidades/relaciones/afirmaciones y responde preguntas con **citas verificables contra fragmentos reales**.
+AutoRAG-Forge 3.0 es una plataforma de inteligencia documental que importa bibliotecas completas (PDF digital y escaneado, EPUB, DOCX, TXT, Markdown, HTML, CSV, JSON, XML, XLSX y PPTX), comprende su contenido, lo indexa de forma híbrida (léxica + vectorial), construye un grafo de entidades/relaciones/afirmaciones y responde preguntas con **citas verificables contra fragmentos reales y afirmaciones con estado de respaldo explícito**.
 
-No es una demo ni un conjunto de pantallas: es un producto operativo con seis motores, una cola persistente reanudable, versionado de índices, evaluación RAG, backup/restore probado y una interfaz profesional de siete vistas conectada exclusivamente a la API real.
+No es una demo ni un conjunto de pantallas: es un producto operativo con una cola persistente reanudable, versionado de índices, evaluación RAG, backup/restore probado y una interfaz profesional conectada exclusivamente a la API real. La evolución 3.0 añade razonamiento por afirmaciones, planner adaptativo, registro de artefactos, memoria auditable y parsers estructurados.
 
 > **Principio rector:** cada funcionalidad anunciada está implementada, conectada, probada y documentada. Si falta una capacidad (por ejemplo, Ollama), el sistema lo declara y degrada con una alternativa real — nunca simula resultados.
 
@@ -63,6 +63,18 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con seis mo
 - **Índice maestro** — temas, subtemas, entidades puente, contradicciones, autores y exploración por temática.
 - **Evaluación** — generación de datasets, ejecución, métricas por consulta y comparación entre benchmarks.
 - **Control del sistema** — salud de motores, modelos, recursos, integridad, mantenimiento, backups/restore, logs y diagnósticos.
+
+### Evolución 3.0 (implementada y probada)
+
+| Motor / capacidad | Estado | Evidencia |
+| --- | --- | --- |
+| **04 · Adaptive Retrieval** | Planner determinista con intención, complejidad y etapas justificadas | `backend/app/rag/planner.py`, 12 pruebas |
+| **05 · Evidence Reasoning** | Claims atómicos, niveles 1–3 y estado `INSUFFICIENT_EVIDENCE` | `backend/app/rag/claims.py`, 10 pruebas |
+| **07 · Multimodal (texto estructurado)** | HTML, CSV, JSON, XML, XLSX y PPTX con límites y detección por contenido | `parsers/structured.py`, 16 pruebas |
+| **10 · Memory & Evolution** | Memoria con procedencia, TTL y auditoría; no se usa como evidencia | migración 006, 10 pruebas |
+| **12 · Model & Index Registry** | Artefactos inmutables por checksum, activación y rollback | migración 005, 9 pruebas |
+
+Estados honestos: el respaldo semántico de claims es **léxico** (`lexical_overlap`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global de pruebas es 84 %, no 90 %. Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE.md` y `.factory/TECHNICAL_DEBT.md`.
 
 ### Seguridad por diseño
 

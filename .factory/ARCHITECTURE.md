@@ -175,3 +175,25 @@ PipelineRunner._stage_parse
 ### 10.5 Middleware (orden de ejecución)
 `OriginValidation → SecurityHeaders → HostValidation → RateLimit → CORS → app`.
 Las mutaciones con `Origin` no permitido se rechazan antes de tocar la lógica.
+
+---
+
+## 11. Ampliación 3.0 (2026-12-02)
+
+| Módulo | Responsabilidad | Integración |
+|---|---|---|
+| `rag/planner.py` | Perfil de consulta y plan de recuperación justificado | `RagService._plan` → `RetrievalService.retrieve(plan=…)` → `retrieval.plan` |
+| `rag/claims.py` | Claims atómicos + verificación niveles 1/2/3 | `RagService._finalize` → `ChatAnswer.claims` y `messages.meta` |
+| `ingestion/parsers/structured.py` | HTML/CSV/JSON/XML/XLSX/PPTX | `parsers/registry.py` → sandbox → pipeline |
+| `db/repositories/registry.py` | Artefactos inmutables, activación y rollback | `container.artifacts`, `/registry` |
+| `db/repositories/memory.py` | Memoria con procedencia, TTL y auditoría | `container.memory`, `/memory`; no se inyecta al LLM |
+
+### 11.1 Invariantes nuevos
+1. Un marcador `CIT-*` que no resuelve a una cita validada se neutraliza y nunca
+   se sustituye por otra cita.
+2. Query normal y SSE comparten el mismo post-proceso de citas/claims.
+3. Una afirmación sin evidencia verificable no puede ser `FACT`.
+4. El nivel 3 se etiqueta `lexical_overlap`; no se presenta como NLI.
+5. Un artefacto registrado es inmutable; cambiar configuración exige versión nueva.
+6. La memoria no es evidencia: no entra en el contexto del LLM.
+7. Los parsers estructurados validan contenido y aplican límites explícitos.

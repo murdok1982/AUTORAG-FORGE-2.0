@@ -265,3 +265,37 @@ Condición: despliegue local, monooperador, loopback y aceptación de R-20/R-26.
 ```
 
 No se autoriza exponer la API en redes no confiables ni presentar este informe como validación de escalado a millones de documentos.
+
+---
+
+## 21. Actualización V3 (2026-12-02)
+
+```text
+BASELINE EJECUTADO
+  backend: 269 PASS → 345 PASS tras V3
+  frontend: 20 PASS (typecheck + eslint + vitest) + build Vite
+  ruff: OK · mypy: OK (97 módulos)
+
+IMPLEMENTADO Y VERIFICADO EN V3
+  ✓ Rechazo de CIT inexistentes + paridad normal/SSE
+  ✓ Claims atómicos con verificación 1/2/3 (nivel 3 léxico declarado)
+  ✓ Query Planner adaptativo justificado (12 pruebas)
+  ✓ Parsers HTML/CSV/JSON/XML/XLSX/PPTX (16 pruebas)
+  ✓ Registry de artefactos con checksum/activación/rollback (9 pruebas)
+  ✓ Memoria con procedencia/TTL/auditoría (10 pruebas)
+  ✓ Panel de evidencia y plan en el chat (24 Vitest)
+  ✓ SPEC.md sin referencias de verificación no resolubles
+
+ABIERTO / DECLARADO
+  · Cobertura global 84 % < 90 % (TECHNICAL_DEBT TD-02)
+  · NLI real / cross-encoder (nivel 3 es léxico)
+  · Grafo temporal, multiagente, benchmarks 250k+, cifrado en reposo, SDK
+  · Agent Monitor y Benchmark UI pendientes (V3-014 parcial)
+  · Riesgos P2 de escala y KaTeX
+
+CRITICAL: 0 · HIGH: 0
+Ready for Production Delivery: CONDITIONAL (local, monooperador, loopback)
+```
+
+Este informe no autoriza presentar cobertura, escala o respaldo semántico por
+encima de lo medido.

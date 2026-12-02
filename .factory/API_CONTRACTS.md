@@ -134,3 +134,50 @@ Errores: `401 UNAUTHORIZED`, `403 FORBIDDEN` (CSRF/Origin), `429 RATE_LIMITED`.
 
 ### 5.4 Diagnóstico
 `POST /system/export-diagnostics` ahora incluye `history.json` y `security.json` (sin tokens; `api_token` se sustituye por `***`).
+
+---
+
+## 6. Contratos 3.0 (aditivos)
+
+### 6.1 Evidencia en chat
+`POST /api/v1/chat/query` y `POST /api/v1/chat/stream` (`done`):
+
+```json
+{
+  "claims": [
+    {
+      "claim_id": "clm_...",
+      "text": "...",
+      "claim_type": "FACT|INFERENCE|HYPOTHESIS|CONTRADICTION|TEMPORAL_CLAIM|UNKNOWN",
+      "status": "INSUFFICIENT_EVIDENCE|LEVEL1_SOURCE|LEVEL2_INTEGRITY|LEVEL3_SUPPORTED|LEVEL3_PARTIAL",
+      "confidence": 0.0,
+      "citation_ids": ["CIT-001"],
+      "evidence": [{"citation_id": "CIT-001", "level": 3, "support": 0.82}],
+      "method": "lexical_overlap"
+    }
+  ],
+  "claim_summary": {"total": 1, "supported": 1, "partial": 0, "unsupported": 0, "coverage": 1.0}
+}
+```
+
+`retrieval.plan` incluye `profile`, `steps`, `weights`, `reasons` y
+`engine="heuristic-planner-v1"`.
+
+### 6.2 Registry
+| Método | Ruta | Contrato |
+|---|---|---|
+| GET | `/registry` | `{items, summary}` |
+| GET | `/registry/{kind}/active` | `{kind, artifact}` |
+| GET | `/registry/{kind}/history` | `{kind, items}` |
+| POST | `/registry` | `{artifact}`; `409 CONFLICT` si cambia checksum de la misma versión |
+| POST | `/registry/{kind}/activate` | `{active, previous, requires_reindex, note}` |
+
+### 6.3 Memory
+| Método | Ruta | Contrato |
+|---|---|---|
+| GET | `/memory` | `{items, stats}` |
+| GET | `/memory/{id}` | `{memory, events}` |
+| POST | `/memory` | `{memory}`; `422` sin `provenance.source` |
+| DELETE | `/memory/{id}` | `{memory}` con `status="deleted"` |
+| POST | `/memory/expire` | `{expired}` |
+| POST | `/memory/feedback` | `{memory}` con `provenance.source="user_feedback"` |

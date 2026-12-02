@@ -1,4 +1,4 @@
-# Arquitectura — AutoRAG-Forge 2.0
+# Arquitectura — AutoRAG-Forge 3.0
 
 ## 1. Visión general
 
@@ -106,6 +106,20 @@ Cada etapa registra estado, intento, tiempos, versión y checkpoint en `job_stag
 - Cancelación cooperativa comprobada entre etapas; el worker marca `CANCELLED`.
 - Semáforos: `MAX_CONCURRENT_JOBS` y `MAX_CONCURRENT_LLM_CALLS`.
 - Backpressure por RAM/disco antes de reclamar jobs.
+
+## 5.bis Ingeniería de evidencia y planificación (3.0)
+
+- `app/rag/planner.py`: analiza intención/complejidad y decide etapas de
+  recuperación con motivos auditables. No cambia pesos sin evidencia medida.
+- `app/rag/claims.py`: divide respuestas en afirmaciones atómicas y verifica
+  existencia (nivel 1), integridad SHA-256 (nivel 2) y respaldo léxico
+  (nivel 3). Una afirmación sin evidencia queda `INSUFFICIENT_EVIDENCE`.
+- `app/rag/citations.py`: neutraliza todo `CIT-*` no verificado; consulta normal
+  y SSE comparten `RagService._finalize()`.
+- `app/db/repositories/registry.py` (migración 005): artefactos inmutables por
+  checksum, activación y rollback; `requires_reindex` para embeddings.
+- `app/db/repositories/memory.py` (migración 006): memoria con procedencia
+  obligatoria, TTL y auditoría; nunca se inyecta como contexto del LLM.
 
 ## 6. Retrieval y reasoning
 

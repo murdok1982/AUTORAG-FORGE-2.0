@@ -1,4 +1,4 @@
-# API — AutoRAG-Forge 2.0
+# API — AutoRAG-Forge 3.0
 
 Base: `/api/v1` · OpenAPI JSON: `/api/v1/openapi.json` · Índice HTML: `/api/v1/docs`
 
@@ -12,6 +12,44 @@ Base: `/api/v1` · OpenAPI JSON: `/api/v1/openapi.json` · Índice HTML: `/api/v
 
 - Paginación: `?page=1&page_size=25` (máx. 100) → `{"items": [], "total": 0, "page": 1, "page_size": 25}`.
 - Fechas ISO-8601 UTC; IDs con prefijo (`doc_`, `chk_`, `job_`, `conv_`, `msg_`).
+
+## Respuestas y evidencia
+
+`POST /chat/query` y `POST /chat/stream` devuelven, además de `citations`:
+
+- `claims[]`: afirmaciones atómicas con `claim_id`, `text`, `claim_type`
+  (`FACT`, `INFERENCE`, `HYPOTHESIS`, `CONTRADICTION`, `TEMPORAL_CLAIM`,
+  `UNKNOWN`), `status` (`INSUFFICIENT_EVIDENCE`, `LEVEL1_SOURCE`,
+  `LEVEL2_INTEGRITY`, `LEVEL3_SUPPORTED`, `LEVEL3_PARTIAL`), `confidence`,
+  `citation_ids`, `evidence[]` y `method` (`lexical_overlap`).
+- `claim_summary`: totales, cobertura y nota de método.
+- `retrieval.plan`: intención, complejidad, etapas activas, pesos y motivos.
+
+Los marcadores `CIT-*` inexistentes se neutralizan como `[cita no verificada]`
+en consulta normal y SSE; `invalid_citations` los enumera.
+
+## Registro de artefactos (ENGINE 12)
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/registry` | Lista artefactos y resumen por tipo/estado |
+| GET | `/registry/{kind}/active` | Artefacto activo del tipo |
+| GET | `/registry/{kind}/history` | Historial de activaciones |
+| POST | `/registry` **[admin]** | Registra un artefacto inmutable (checksum) |
+| POST | `/registry/{kind}/activate` **[admin]** | Activa y permite rollback; marca `requires_reindex` |
+
+## Memoria de conocimiento (ENGINE 10)
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/memory?kind=&q=` | Lista o busca memoria con estadísticas |
+| GET | `/memory/{id}` | Entrada + eventos de auditoría |
+| POST | `/memory` **[admin]** | Alta con `provenance.source` obligatorio y TTL opcional |
+| DELETE | `/memory/{id}` **[admin]** | Olvido auditado |
+| POST | `/memory/expire` **[admin]** | Expira entradas vencidas |
+| POST | `/memory/feedback` **[admin]** | Feedback de recuperación con procedencia |
+
+La memoria nunca se inyecta en el prompt ni se presenta como evidencia.
 
 ## Documentos
 
