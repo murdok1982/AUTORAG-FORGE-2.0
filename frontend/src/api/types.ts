@@ -129,6 +129,76 @@ export interface Citation {
   valid: boolean;
 }
 
+export interface ClaimEvidence {
+  citation_id: string;
+  chunk_id: string;
+  doc_id: string;
+  level: number;
+  excerpt: string;
+  support: number;
+}
+
+export type ClaimStatus =
+  | "INSUFFICIENT_EVIDENCE"
+  | "LEVEL1_SOURCE"
+  | "LEVEL2_INTEGRITY"
+  | "LEVEL3_SUPPORTED"
+  | "LEVEL3_PARTIAL";
+
+export interface Claim {
+  claim_id: string;
+  text: string;
+  claim_type:
+    | "FACT"
+    | "INFERENCE"
+    | "HYPOTHESIS"
+    | "CONTRADICTION"
+    | "TEMPORAL_CLAIM"
+    | "UNKNOWN";
+  status: ClaimStatus;
+  confidence: number;
+  citation_ids: string[];
+  evidence: ClaimEvidence[];
+  method: string;
+}
+
+export interface ClaimSummary {
+  total: number;
+  supported: number;
+  partial: number;
+  unsupported: number;
+  coverage: number;
+  method: string;
+  note: string;
+}
+
+export interface RetrievalPlan {
+  engine: string;
+  profile: {
+    intent: string;
+    complexity: string;
+    token_count: number;
+    needs_temporal: boolean;
+    needs_relations: boolean;
+    needs_comparison: boolean;
+    needs_multi_doc: boolean;
+    scope_active: boolean;
+    language: string;
+    signals: string[];
+  };
+  steps: {
+    bm25: boolean;
+    vector: boolean;
+    rerank: boolean;
+    expand_neighbors: boolean;
+    graph_expansion: boolean;
+  };
+  candidates: number;
+  top_k: number;
+  weights: { bm25: number; vector: number };
+  reasons: string[];
+}
+
 export interface RetrievalSummary {
   bm25: Array<{ chunk_id: string; doc_id: string; score: number; page: number | null }>;
   vector: Array<{ chunk_id: string; score: number }>;
@@ -146,6 +216,7 @@ export interface RetrievalSummary {
     confidence?: number;
     doc_id?: string;
   }>;
+  plan?: RetrievalPlan | null;
 }
 
 export interface ChatResponse {
@@ -155,6 +226,8 @@ export interface ChatResponse {
   answer_engine: string;
   model: string | null;
   citations: Citation[];
+  claims: Claim[];
+  claim_summary: ClaimSummary;
   retrieval: RetrievalSummary;
   limitations: string[];
   latency_ms: number;

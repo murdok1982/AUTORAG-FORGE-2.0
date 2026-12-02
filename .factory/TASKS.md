@@ -820,7 +820,12 @@
     modelos, índice y datasets.
   - **Verificación:** 9 pruebas PASS; suite 335 PASS.
   - **Estado:** `- [x]` · **Retries:** `0/3`
-- [ ] **V3-014** Intelligence Workspace: Evidence Explorer, Agent Monitor, Benchmarks.
+- [~] **V3-014** Intelligence Workspace: Evidence Explorer, Agent Monitor, Benchmarks.
+  - **Progreso:** panel de evidencia por claim y plan de recuperación integrados en
+    Chat con datos reales (`claimLabel`, `claimTone`, `ClaimsPanel`); pendientes
+    Agent Monitor, Benchmark Comparison y Model Registry en UI.
+  - **Verificación parcial:** `bash scripts/frontend.sh typecheck && lint && test`
+    (24 Vitest PASS).
 - [ ] **V3-015** Security hardening: cifrado en reposo, SBOM y supply chain.
 - [ ] **V3-016** SDK Python tipado para integraciones locales.
 - [ ] **V3-017** Cobertura global 90 % con módulos críticos ≥ 95 %.

@@ -140,7 +140,9 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
     - *Verification Test:* `backend/tests/integration/test_evaluation.py`
 
 ### Feature 8: API y frontend
-- **REQ-08:** API REST `/api/v1` documentada y frontend de 7 vistas con estados completos.
+- **REQ-08:** API REST `/api/v1` documentada y frontend conectado a datos reales con estados completos.
+  - [x] **AC-44:** El chat muestra el panel de evidencia con tipo y estado de cada afirmación y el plan de recuperación (intención, complejidad, etapas) usando datos reales de la API.
+    - *Verification Test:* `frontend/src/lib/__tests__/claims.test.ts` y `bash scripts/frontend.sh typecheck && lint && test`
   - [x] **AC-30:** OpenAPI válido, errores uniformes, paginación y 404 consistente para IDs inexistentes.
     - *Verification Test:* `backend/tests/integration/test_api_contract.py`
   - [x] **AC-31:** Dashboard consume métricas reales (documentos, entidades, jobs, recursos).

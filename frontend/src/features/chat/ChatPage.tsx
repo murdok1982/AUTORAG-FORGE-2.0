@@ -14,12 +14,20 @@ import {
   Plus,
   ScanSearch,
   Search,
+  ShieldCheck,
   Square,
   Trash2,
   User,
 } from "lucide-react";
 import { api, streamChat } from "../../api/client";
-import type { ChatResponse, Citation, Conversation, Message } from "../../api/types";
+import type {
+  ChatResponse,
+  Citation,
+  Claim,
+  ClaimSummary,
+  Conversation,
+  Message,
+} from "../../api/types";
 import {
   useConversations,
   useConversation,
@@ -32,6 +40,7 @@ import { Input } from "../../components/ui/Fields";
 import { EmptyState, SkeletonRows } from "../../components/ui/States";
 import { useToast } from "../../components/ui/toast-context";
 import { formatDate, percent, truncate } from "../../lib/format";
+import { claimCoverageLabel, claimLabel, claimTone } from "../../lib/claims";
 
 const MODES = [
   { value: "HYBRID", label: "Híbrido", hint: "BM25 + vectorial + RRF" },
@@ -57,6 +66,8 @@ interface UiMessage {
   latency?: number;
   limitations?: string[];
   invalid?: string[];
+  claims?: Claim[];
+  claimSummary?: ClaimSummary;
   streaming?: boolean;
 }
 
@@ -68,6 +79,11 @@ function messageFromServer(message: Message): UiMessage {
     citations: message.citations ?? [],
     engine: typeof message.meta.engine === "string" ? message.meta.engine : undefined,
     coverage: typeof message.meta.coverage === "number" ? message.meta.coverage : undefined,
+    claims: Array.isArray(message.meta.claims) ? (message.meta.claims as Claim[]) : undefined,
+    claimSummary:
+      message.meta.claim_summary && typeof message.meta.claim_summary === "object"
+        ? (message.meta.claim_summary as ClaimSummary)
+        : undefined,
   };
 }
 
@@ -180,6 +196,7 @@ export default function ChatPage() {
       role: "assistant",
       content: "",
       citations: [],
+      claims: [],
       streaming: true,
     };
     setMessages((current) => [...current, userMessage, assistant]);
@@ -228,6 +245,8 @@ export default function ChatPage() {
                         typeof data.latency_ms === "number" ? data.latency_ms : undefined,
                       limitations: (data.limitations as string[] | undefined) ?? [],
                       invalid: (data.invalid_citations as string[] | undefined) ?? [],
+                      claims: (data.claims as Claim[] | undefined) ?? [],
+                      claimSummary: data.claim_summary as ClaimSummary | undefined,
                       streaming: false,
                     }
                   : message,
@@ -655,6 +674,41 @@ export default function ChatPage() {
               </Button>
             </div>
           )}
+          {lastAssistant?.claims && lastAssistant.claims.length > 0 && (
+            <div className="border-t border-line px-3 py-2.5">
+              <div className="flex items-center justify-between">
+                <p className="flex items-center gap-1 text-[9px] uppercase tracking-[0.14em] text-muted">
+                  <ShieldCheck size={10} /> Evidencia
+                </p>
+                <span className="font-mono text-[9.5px] text-[var(--text-dim)]">
+                  {claimCoverageLabel(
+                    lastAssistant.claimSummary?.supported ?? 0,
+                    lastAssistant.claimSummary?.total ?? lastAssistant.claims.length,
+                  )}
+                </span>
+              </div>
+              <div className="mt-1.5 space-y-1.5">
+                {lastAssistant.claims.slice(0, 4).map((claim) => (
+                  <div key={claim.claim_id} className="rounded-md border border-line px-2 py-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone={claimTone(claim.status)}>
+                        {claimLabel(claim.status)}
+                      </Badge>
+                      <span className="font-mono text-[9px] text-[var(--text-dim)]">
+                        {claim.claim_type}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[10px] leading-relaxed text-muted">
+                      {truncate(claim.text, 120)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[9px] leading-relaxed text-[var(--text-dim)]">
+                Respaldo léxico sobre la evidencia citada; no es probabilidad de verdad.
+              </p>
+            </div>
+          )}
           {retrieval && (
             <div className="border-t border-line px-3 py-2.5">
               <p className="mb-1 text-[9px] uppercase tracking-[0.14em] text-muted">
@@ -668,6 +722,16 @@ export default function ChatPage() {
                 <span className="text-ink">{retrieval.vector.length}</span>
                 <span className="text-ink">{retrieval.fused.length}</span>
               </div>
+              {retrieval.plan && (
+                <p className="mt-1.5 text-[9.5px] leading-relaxed text-muted">
+                  Plan: {retrieval.plan.profile.intent.toLowerCase()} ·{" "}
+                  {retrieval.plan.profile.complexity.toLowerCase()} ·{" "}
+                  {Object.entries(retrieval.plan.steps)
+                    .filter(([, active]) => active)
+                    .map(([step]) => step)
+                    .join(", ")}
+                </p>
+              )}
               {retrieval.graph_used && (
                 <p className="mt-1.5 flex items-center gap-1 text-[9.5px] text-accent">
                   <Layers size={10} /> Grafo expandido ({retrieval.graph_evidence.length} aristas)
