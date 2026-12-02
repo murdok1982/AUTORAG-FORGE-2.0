@@ -11,8 +11,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.deps import get_container, require_admin
+from app.contracts import Citation
 from app.core.container import ServiceContainer
 from app.core.errors import ValidationError
+from app.rag.citations import validate_citation
 
 router = APIRouter(tags=["chat"])
 
@@ -144,22 +146,29 @@ async def validate_citations_endpoint(
         message = container.chat.get_message(message_id)
         if message["role"] != "assistant":
             raise ValidationError("Solo se validan mensajes del asistente")
-        for citation in container.chat.citations(message_id):
-            chunk = container.chunks.find(citation["chunk_id"])
-            doc = container.documents.find(citation["doc_id"])
-            normalized_content = " ".join(str(chunk["content"]).split()) if chunk else ""
-            normalized_excerpt = " ".join(str(citation["excerpt"]).split()).strip("…").strip()
-            valid = bool(
-                chunk
-                and doc
-                and normalized_excerpt
-                and normalized_excerpt in normalized_content
-                and citation["doc_id"] == chunk["doc_id"]
+        for stored in container.chat.citations(message_id):
+            citation = Citation(
+                citation_id=str(stored["citation_id"]),
+                doc_id=str(stored["doc_id"]),
+                doc_title=str(stored.get("doc_title") or ""),
+                chapter=stored.get("chapter"),
+                page_start=stored.get("page_start"),
+                page_end=stored.get("page_end"),
+                chunk_id=str(stored["chunk_id"]),
+                excerpt=str(stored.get("excerpt") or ""),
+                score=float(stored.get("score") or 0.0),
+                valid=bool(stored.get("valid", True)),
+                chunk_hash=stored.get("chunk_hash"),
+            )
+            chunk = container.chunks.find(citation.chunk_id)
+            doc = container.documents.find(citation.doc_id)
+            valid = validate_citation(
+                citation, chunk, doc.get("title") if doc else None
             )
             results.append(
                 {
                     "message_id": message_id,
-                    "citation_id": citation["citation_id"],
+                    "citation_id": citation.citation_id,
                     "valid": valid,
                 }
             )

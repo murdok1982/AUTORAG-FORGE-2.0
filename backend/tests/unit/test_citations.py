@@ -106,9 +106,42 @@ def test_filter_cited_marks_fabricated_marker() -> None:
     citations = build_citations([CHUNK])
     answer = "Afirmación inventada [CIT-999]."
     selected, cleaned = filter_cited(answer, citations, ["CIT-999"])
-    assert [item.citation_id for item in selected] == ["CIT-001"]
+    # Una cita fabricada no puede sustituirse por una cita recuperada arbitraria.
+    assert selected == []
     assert "CIT-999" not in cleaned
     assert "cita no verificada" in cleaned
+
+
+def test_filter_cited_drops_unknown_marker_without_invalid_list() -> None:
+    citations = build_citations([CHUNK])
+    answer = "Hecho real [CIT-001] y hecho inventado [CIT-042]."
+    selected, cleaned = filter_cited(answer, citations, [])
+    assert [item.citation_id for item in selected] == ["CIT-001"]
+    assert "CIT-042" not in cleaned
+    assert "cita no verificada" in cleaned
+
+
+def test_filter_cited_never_returns_invalid_citation() -> None:
+    citation = build_citations([CHUNK])[0]
+    citation.valid = False
+    selected, cleaned = filter_cited("Texto [CIT-001].", [citation], ["CIT-001"])
+    assert selected == []
+    assert "CIT-001" not in cleaned
+
+
+def test_filter_cited_normalizes_case_and_padding() -> None:
+    citations = build_citations([CHUNK])
+    selected, cleaned = filter_cited("Evidencia [cit-1].", citations, [])
+    assert [item.citation_id for item in selected] == ["CIT-001"]
+    assert "cita no verificada" not in cleaned
+
+
+def test_filter_cited_collapses_placeholder_lists() -> None:
+    citations = build_citations([CHUNK])
+    answer = "Dato [CIT-500][CIT-501]."
+    selected, cleaned = filter_cited(answer, citations, [])
+    assert selected == []
+    assert cleaned.count("cita no verificada") == 1
 
 
 def test_excerpt_is_exact_substring() -> None:
@@ -120,7 +153,13 @@ def test_extract_markers_deduplicates_semantically() -> None:
     assert extract_markers("Texto [CIT-001] y CIT-002.") == ["CIT-001", "CIT-002"]
 
 
-@pytest.mark.parametrize("marker", ["CIT-000", "CIT-999", "CIT-1000"])
+@pytest.mark.parametrize("marker", ["CIT-000", "CIT-999", "CIT-1000", "CIT-1"])
 def test_marker_pattern_limits(marker: str) -> None:
     found = extract_markers(f"referencia {marker}")
-    assert (marker in found) is (marker in {"CIT-000", "CIT-999"})
+    expected = f"CIT-{marker.split('-')[1].zfill(3)}"
+    assert found == [expected]
+
+
+def test_extract_markers_ignores_malformed_ids() -> None:
+    assert extract_markers("CIT-ABC y CIT y CIT-") == []
+

@@ -8,8 +8,9 @@ from typing import Any
 
 from app.contracts import Citation
 
-MARKER = re.compile(r"\[?(CIT-\d{3})\]?")
+MARKER = re.compile(r"\[?CIT-(\d{1,6})\]?", re.IGNORECASE)
 WHITESPACE = re.compile(r"\s+")
+UNVERIFIED = "[cita no verificada]"
 
 
 def normalize(text: str) -> str:
@@ -133,27 +134,63 @@ def validate_all(
 
 
 def extract_markers(text: str) -> list[str]:
-    return MARKER.findall(text)
+    """Devuelve los identificadores CIT normalizados en orden de aparición.
+
+    Acepta cualquier longitud de secuencia numérica (``CIT-1``…``CIT-999999``) y
+    normaliza el prefijo a mayúsculas para que ``[cit-001]`` y ``[CIT-001]``
+    resuelvan al mismo identificador. Un identificador con formato distinto de
+    ``CIT-<dígitos>`` no se considera una cita.
+    """
+    markers: list[str] = []
+    seen: set[str] = set()
+    for match in MARKER.finditer(text):
+        marker = f"CIT-{match.group(1).zfill(3)}"
+        if marker not in seen:
+            seen.add(marker)
+            markers.append(marker)
+    return markers
 
 
 def filter_cited(
     answer: str, citations: list[Citation], invalid_markers: list[str]
 ) -> tuple[list[Citation], str]:
+    """Selecciona las citas realmente referenciadas y neutraliza las no verificables.
+
+    Regla de integridad: un marcador ``CIT`` que no corresponda a una cita
+    **validada** (inexistente, fuera de la lista o marcada como inválida) se
+    sustituye por ``[cita no verificada]`` en el texto y nunca se conserva como
+    fuente. Si la respuesta no contiene marcadores, se devuelven las citas
+    recuperadas para que el servicio pueda listarlas como fuentes; si contiene
+    marcadores pero ninguno es válido, no se adjunta ninguna fuente (no se
+    sustituyen citas inventadas por citas arbitrarias).
+    """
     markers = extract_markers(answer)
+    by_id = {citation.citation_id: citation for citation in citations}
+    invalid = {marker.upper() for marker in invalid_markers}
     if not markers:
         return citations, answer
-    by_id = {citation.citation_id: citation for citation in citations}
     selected: list[Citation] = []
-    seen: set[str] = set()
+    selected_ids: set[str] = set()
     for marker in markers:
-        if marker in invalid_markers:
-            continue
         citation = by_id.get(marker)
-        if citation and marker not in seen:
+        if (
+            citation is not None
+            and citation.valid
+            and marker not in invalid
+            and marker not in selected_ids
+        ):
             selected.append(citation)
-            seen.add(marker)
-    cleaned = answer
-    for marker in invalid_markers:
-        cleaned = cleaned.replace(f"[{marker}]", "[cita no verificada]")
-        cleaned = cleaned.replace(marker, "[cita no verificada]")
-    return (selected or citations), cleaned
+            selected_ids.add(marker)
+
+    def _neutralize(match: re.Match[str]) -> str:
+        marker = f"CIT-{match.group(1).zfill(3)}"
+        return match.group(0) if marker in selected_ids else UNVERIFIED
+
+    cleaned = MARKER.sub(_neutralize, answer)
+    # Colapsa placeholders consecutivos producidos por listas de citas.
+    cleaned = re.sub(
+        rf"(?:{re.escape(UNVERIFIED)}[,\s]*)+",
+        UNVERIFIED,
+        cleaned,
+    )
+    return selected, cleaned

@@ -73,5 +73,6 @@ def test_fabricated_citation_marker_is_not_attached(
         valid=True,
     )
     selected, cleaned = filter_cited("Afirmación [CIT-999]", [citation], ["CIT-999"])
-    assert [item.citation_id for item in selected] == ["CIT-001"]
+    assert selected == []
     assert "CIT-999" not in cleaned
+    assert "cita no verificada" in cleaned

@@ -14,7 +14,7 @@ from app.core.errors import NotFoundError, ValidationError
 from app.graph.builder import GraphService
 from app.graph.extractor import normalize_name
 from app.rag.answer import AnswerEngine
-from app.rag.citations import build_citations, filter_cited, validate_all
+from app.rag.citations import build_citations, extract_markers, filter_cited, validate_all
 from app.rag.retrieval import RetrievalService, ScopeFilter
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,47 @@ class RagService:
         self.retrieval = RetrievalService(container)
         self.answer = AnswerEngine(container)
         self.graph = GraphService(container.graph)
+
+    def _finalize(
+        self,
+        answer_text: str,
+        chunks: list[dict[str, Any]],
+        chunk_map_all: dict[str, dict[str, Any]],
+        docs: dict[str, dict[str, Any]],
+        question: str,
+        limitations: list[str],
+    ) -> tuple[list[Any], str, list[str], list[str]]:
+        """Post-proceso único de citas para consulta normal y streaming SSE.
+
+        Centralizar esta lógica garantiza que ambas rutas apliquen exactamente
+        las mismas reglas de validación, neutralización y listado de fuentes.
+        """
+        citations = build_citations(chunks, query=question, limit=10)
+        known_ids = {citation.citation_id for citation in citations}
+        referenced = extract_markers(answer_text)
+        unknown = [marker for marker in referenced if marker not in known_ids]
+        valid, invalid = validate_all(citations, chunk_map_all, docs)
+        # Un marcador referenciado por el modelo que no corresponde a ninguna cita
+        # construida es, por definición, una referencia inexistente: se reporta y
+        # se neutraliza igual que una cita construida que no supera validación.
+        invalid = [*invalid, *unknown]
+        selected, final_text = filter_cited(answer_text, valid, invalid)
+        if invalid:
+            limitations.append(
+                f"Se descartaron {len(invalid)} citas que no coincidían con el texto "
+                "original o no eran verificables."
+            )
+        if selected and "CIT-" not in final_text:
+            final_text = (
+                final_text.rstrip()
+                + "\n\nFuentes: "
+                + ", ".join(f"[{citation.citation_id}]" for citation in selected)
+            )
+        elif not selected and "CIT-" not in answer_text and answer_text.strip():
+            limitations.append(
+                "La respuesta no aportó referencias verificables: no se adjuntaron fuentes."
+            )
+        return selected, final_text, invalid, limitations
 
     async def query(
         self,
@@ -77,24 +118,14 @@ class RagService:
         )
         for chunk in chunks:
             chunk.setdefault("_score", 0.0)
-        citations = build_citations(chunks, query=question, limit=10)
-        valid, invalid = validate_all(
-            citations, chunk_map_all, retrieval["docs"]
+        selected, answer_text, invalid, limitations = self._finalize(
+            generation["answer"],
+            chunks,
+            chunk_map_all,
+            retrieval["docs"],
+            question,
+            list(generation["limitations"]),
         )
-        selected, answer_text = filter_cited(
-            generation["answer"], valid, invalid
-        )
-        limitations = list(generation["limitations"])
-        if invalid:
-            limitations.append(
-                f"Se descartaron {len(invalid)} citas que no coincidían con el texto original."
-            )
-        if selected and "CIT-" not in answer_text:
-            answer_text = (
-                answer_text.rstrip()
-                + "\n\nFuentes: "
-                + ", ".join(f"[{citation.citation_id}]" for citation in selected)
-            )
         assistant = self.container.chat.add_message(
             conversation_id,
             "assistant",
@@ -181,18 +212,14 @@ class RagService:
                 yield event
             if completed is None:
                 raise RuntimeError("El generador no produjo respuesta final")
-            citations = build_citations(chunks, query=question, limit=10)
-            valid, invalid = validate_all(citations, chunk_map_all, retrieval["docs"])
-            selected, final_text = filter_cited(completed["answer"], valid, invalid)
-            limitations = list(completed["limitations"])
-            if invalid:
-                limitations.append(
-                    f"Se descartaron {len(invalid)} citas no verificables."
-                )
-            if selected and "CIT-" not in final_text:
-                final_text += "\n\nFuentes: " + ", ".join(
-                    f"[{citation.citation_id}]" for citation in selected
-                )
+            selected, final_text, invalid, limitations = self._finalize(
+                completed["answer"],
+                chunks,
+                chunk_map_all,
+                retrieval["docs"],
+                question,
+                list(completed["limitations"]),
+            )
             assistant = self.container.chat.add_message(
                 conv_id,
                 "assistant",
@@ -203,6 +230,7 @@ class RagService:
                     "engine": completed["engine"],
                     "model": completed.get("model"),
                     "coverage": retrieval["coverage"],
+                    "invalid_citations": invalid,
                 },
             )
             self.container.chat.save_citations(
