@@ -52,3 +52,12 @@ def test_dashboard_contract(client: TestClient) -> None:
     for key in ("documents", "graph", "jobs", "chunks", "resources", "engines"):
         assert key in body
     assert body["documents"]["total"] == 0
+
+
+def test_v3_endpoints_are_exposed(client: TestClient) -> None:
+    paths = client.get("/api/v1/openapi.json").json()["paths"]
+    assert "/api/v1/registry" in paths
+    assert "/api/v1/registry/{kind}/activate" in paths
+    assert "/api/v1/memory" in paths
+    assert "/api/v1/memory/{memory_id}" in paths
+    assert "/api/v1/entities/{entity_id}/history" in paths
