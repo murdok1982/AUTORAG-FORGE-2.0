@@ -23,7 +23,7 @@
 
 | Prueba | Resultado |
 |---|---|
-| Backend | **287 passed** |
+| Backend | **407 passed** (cierre V3) |
 | Lint | All checks passed |
 | Tipos | Success: 91 source files |
 | Cobertura total | **84 %** en `f7aa5bb`; **85 %** al cierre de V3 (7726 stmts, 1168 miss) |
