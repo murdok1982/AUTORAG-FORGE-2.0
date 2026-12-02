@@ -36,3 +36,4 @@ frontend/playwright-report/
 models/
 *.gguf
 *.onnx
+

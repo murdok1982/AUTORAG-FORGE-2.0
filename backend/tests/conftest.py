@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -14,6 +15,23 @@ from app.main import create_app
 
 # Puerto cerrado para que la detección de Ollama falle rápido sin tocar la red.
 OLLAMA_UNREACHABLE = "http://127.0.0.1:9"
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Evita usar /tmp (tmpfs pequeño) para SQLite/Qdrant de pruebas.
+
+    Prioriza ``AUTORAG_TEST_TMP`` y, por defecto, un directorio ext4 en
+    ``~/.cache`` con espacio suficiente. El backpressure del sistema (disco
+    libre < 1 GiB) es correcto, pero no debe hacer fallar la suite por un
+    tmpfs compartido y casi lleno.
+    """
+    if getattr(config.option, "basetemp", None):
+        return
+    base = os.environ.get("AUTORAG_TEST_TMP") or str(
+        Path.home() / ".cache" / "autorag-forge-tests"
+    )
+    Path(base).mkdir(parents=True, exist_ok=True)
+    config.option.basetemp = base
 
 
 def make_settings(tmp_path: Path, **overrides: object) -> Settings:
