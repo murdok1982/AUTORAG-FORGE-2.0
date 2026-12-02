@@ -200,3 +200,32 @@ Las métricas se calculan por fórmula; no hay una “puntuación mágica”. La
 - Modales cierran con Escape.
 - Layout responsive: sidebar colapsable en móvil, paneles apilados.
 - Contraste alto y tipografía legible; estados vacíos con CTA y errores con reintento.
+
+---
+
+## Novedades 3.0 en la interfaz
+
+### Evidencia por afirmación (Chat)
+Cada respuesta muestra el panel **Evidencia** con:
+- estado: Respaldada, Parcial, Solo integridad, Solo fuente o Sin evidencia;
+- tipo: FACT, INFERENCE, HYPOTHESIS, CONTRADICTION, TEMPORAL_CLAIM, UNKNOWN;
+- cobertura (respaldadas/total) y nota de que el respaldo es léxico.
+
+Una afirmación sin evidencia **no** se presenta como hecho. El botón de fuentes
+sigue abriendo el visor en la página y chunk exactos.
+
+### Plan de recuperación
+El bloque **Recuperación** muestra intención, complejidad y etapas activas
+(BM25, vector, rerank, vecinos, grafo) calculadas por el planner para esa
+consulta concreta.
+
+### Monitor de agentes
+El panel **Agentes** muestra cada control (analista, recuperación, seguridad,
+citas, afirmaciones y calidad), su estado y la decisión final del supervisor.
+Si el auditor de seguridad detecta evidencia fuera del scope, la entrega se
+bloquea.
+
+### Grafo temporal
+En **Knowledge Graph** puedes fijar una **fecha de corte**. El grafo y el
+inspector muestran solo relaciones vigentes en esa fecha. El inspector incluye
+el historial de relaciones y afirmaciones con su intervalo de validez.
