@@ -13,6 +13,7 @@ from app.core.container import ServiceContainer
 from app.core.errors import NotFoundError, ValidationError
 from app.graph.builder import GraphService
 from app.graph.extractor import normalize_name
+from app.rag.agents import EvidenceOrchestrator
 from app.rag.answer import AnswerEngine
 from app.rag.citations import build_citations, extract_markers, filter_cited, validate_all
 from app.rag.claims import claim_summary, verify_claims
@@ -39,7 +40,17 @@ class RagService:
         docs: dict[str, dict[str, Any]],
         question: str,
         limitations: list[str],
-    ) -> tuple[list[Any], str, list[str], list[str], list[dict[str, Any]], dict[str, Any]]:
+        scope_ids: list[str] | None,
+        plan: RetrievalPlan,
+    ) -> tuple[
+        list[Any],
+        str,
+        list[str],
+        list[str],
+        list[dict[str, Any]],
+        dict[str, Any],
+        dict[str, Any],
+    ]:
         """Post-proceso único de citas para consulta normal y streaming SSE.
 
         Centralizar esta lógica garantiza que ambas rutas apliquen exactamente
@@ -78,13 +89,36 @@ class RagService:
                 f"{summary['unsupported']} de {summary['total']} afirmaciones no alcanzan "
                 "respaldo léxico suficiente en la evidencia citada."
             )
+        claims_payload = [claim.to_dict() for claim in claims]
+        trace = EvidenceOrchestrator().run(
+            plan=plan,
+            chunks=chunks,
+            scope_ids=scope_ids,
+            citations=selected,
+            invalid_citations=invalid,
+            claims=claims_payload,
+            claim_summary=summary,
+        )
+        if trace.security_failed:
+            selected = []
+            final_text = (
+                "No se puede responder con seguridad: la auditoría de alcance detectó "
+                "evidencia fuera del ámbito autorizado."
+            )
+            limitations.append("Entrega bloqueada por el auditor de seguridad de scope.")
+        elif not trace.approved:
+            limitations.append(
+                "El controlador de calidad no aprobó la respuesta: no hay afirmaciones "
+                "con respaldo suficiente."
+            )
         return (
             selected,
             final_text,
             invalid,
             limitations,
-            [claim.to_dict() for claim in claims],
+            claims_payload,
             summary,
+            trace.to_dict(),
         )
 
     async def query(
@@ -136,13 +170,23 @@ class RagService:
         )
         for chunk in chunks:
             chunk.setdefault("_score", 0.0)
-        selected, answer_text, invalid, limitations, claims, summary = self._finalize(
+        (
+            selected,
+            answer_text,
+            invalid,
+            limitations,
+            claims,
+            summary,
+            agents,
+        ) = self._finalize(
             generation["answer"],
             chunks,
             chunk_map_all,
             retrieval["docs"],
             question,
             list(generation["limitations"]),
+            retrieval["scope_ids"],
+            plan,
         )
         assistant = self.container.chat.add_message(
             conversation_id,
@@ -158,6 +202,7 @@ class RagService:
                 "claims": claims,
                 "claim_summary": summary,
                 "plan": retrieval.get("plan"),
+                "agents": agents,
             },
         )
         self.container.chat.save_citations(
@@ -180,6 +225,7 @@ class RagService:
             conversation_id=conversation_id,
             claims=claims,
             claim_summary=summary,
+            agents=agents,
         )
         return answer
 
@@ -242,13 +288,23 @@ class RagService:
                 yield event
             if completed is None:
                 raise RuntimeError("El generador no produjo respuesta final")
-            selected, final_text, invalid, limitations, claims, summary = self._finalize(
+            (
+                selected,
+                final_text,
+                invalid,
+                limitations,
+                claims,
+                summary,
+                agents,
+            ) = self._finalize(
                 completed["answer"],
                 chunks,
                 chunk_map_all,
                 retrieval["docs"],
                 question,
                 list(completed["limitations"]),
+                retrieval["scope_ids"],
+                plan,
             )
             assistant = self.container.chat.add_message(
                 conv_id,
@@ -263,6 +319,7 @@ class RagService:
                     "invalid_citations": invalid,
                     "claims": claims,
                     "claim_summary": summary,
+                    "agents": agents,
                 },
             )
             self.container.chat.save_citations(
@@ -286,6 +343,7 @@ class RagService:
                     "invalid_citations": invalid,
                     "claims": claims,
                     "claim_summary": summary,
+                    "agents": agents,
                 },
             }
         except Exception as exc:

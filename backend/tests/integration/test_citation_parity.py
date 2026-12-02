@@ -71,6 +71,19 @@ async def test_normal_and_stream_reject_fabricated_markers(
     assert answer.claims and answer.claim_summary["total"] >= 1
     assert done["claims"] == answer.claims
     assert done["claim_summary"] == answer.claim_summary
+    assert answer.agents["engine"] == "deterministic-supervisor-v1"
+    assert [
+        (step["agent"], step["status"], step["detail"])
+        for step in done["agents"]["steps"]
+    ] == [
+        (step["agent"], step["status"], step["detail"])
+        for step in answer.agents["steps"]
+    ]
+    assert answer.agents["security_failed"] is False
+    audit = next(
+        step for step in answer.agents["steps"] if step["agent"] == "CITATION_AUDITOR"
+    )
+    assert audit["status"] == "WARN"
 
 
 async def test_stream_persists_invalid_citations_meta(
