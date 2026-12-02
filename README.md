@@ -259,7 +259,7 @@ AUTORAG-FORGE-2.0/
 │   │   ├── evaluation/        # métricas y benchmarks
 │   │   ├── backup/            # snapshots y restore aislado
 │   │   └── resources/         # perfiles ECO/BALANCED/PERFORMANCE/MANUAL
-│   ├── tests/                 # 269 pruebas: unit, integration, security, e2e, perf
+│   ├── tests/                 # 407 pruebas: unit, integration, security, e2e, perf
 │   └── pyproject.toml
 ├── frontend/                  # React 18 + TypeScript + Vite + Tailwind + Cytoscape
 │   ├── src/features/          # dashboard, ingestion, chat, library, graph, …
@@ -277,14 +277,14 @@ AUTORAG-FORGE-2.0/
 
 | Comprobación | Comando | Resultado |
 | --- | --- | --- |
-| Backend (269 tests) | `cd backend && uv run pytest -q` | **269 passed** en ~39 s |
+| Backend (407 tests) | `cd backend && uv run pytest -q` | **407 passed** |
 | Cobertura | `uv run pytest --cov=app` | **85 %** (7 726 statements) |
 | Lint backend | `uv run ruff check app tests` | 0 errores |
 | Tipos backend | `uv run mypy app` | 0 errores (84 módulos) |
 | Frontend tipos/lint | `bash scripts/frontend.sh typecheck && … lint` | 0 errores |
 | Frontend unitarios | `bash scripts/frontend.sh test` | **16 passed** |
 | Build producción | `bash scripts/frontend.sh build` | OK (dist copiado) |
-| E2E Playwright | `bash scripts/frontend.sh e2e` | **1 flujo completo verde** |
+| E2E Playwright | `bash scripts/frontend.sh e2e` | **1 flujo completo verde (7,2 s)** |
 | Dependencias Python | `uv run pip-audit` | **0 vulnerabilidades conocidas** |
 | Dependencias Node | `npm audit --audit-level=high` | **0 high / 0 critical** (4 low) |
 | Rendimiento (referencia) | ver abajo | PDF 3 pág. en 0.42 s · BM25 1k p95 3.7 ms · RAG extractivo p95 15 ms |

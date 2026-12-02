@@ -272,7 +272,7 @@ No se autoriza exponer la API en redes no confiables ni presentar este informe c
 
 ```text
 BASELINE EJECUTADO
-  backend: 269 PASS → 345 PASS tras V3
+  backend: 269 PASS → 407 PASS tras V3
   frontend: 20 PASS (typecheck + eslint + vitest) + build Vite
   ruff: OK · mypy: OK (97 módulos)
 
@@ -283,7 +283,7 @@ IMPLEMENTADO Y VERIFICADO EN V3
   ✓ Parsers HTML/CSV/JSON/XML/XLSX/PPTX (16 pruebas)
   ✓ Registry de artefactos con checksum/activación/rollback (9 pruebas)
   ✓ Memoria con procedencia/TTL/auditoría (10 pruebas)
-  ✓ Panel de evidencia y plan en el chat (24 Vitest)
+  ✓ Evidencia, plan, agentes y grafo temporal en UI (30 Vitest)
   ✓ SPEC.md sin referencias de verificación no resolubles
 
 ABIERTO / DECLARADO
@@ -294,6 +294,7 @@ ABIERTO / DECLARADO
   · Riesgos P2 de escala y KaTeX
 
 CRITICAL: 0 · HIGH: 0
+E2E Playwright real: 1 passed (7.2 s, backend 8010 + build de producción)
 Ready for Production Delivery: CONDITIONAL (local, monooperador, loopback)
 ```
 
