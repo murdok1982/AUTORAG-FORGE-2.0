@@ -50,6 +50,10 @@ automatizada ejecutada), **VERIFIED** (prueba + inspección independiente),
 | Frontend 7 vistas | PARTIALLY_IMPLEMENTED | Build y Vitest existentes; verificación en `BASELINE.md` |
 | Claim-level reasoning | **IMPLEMENTED + TESTED (V3)** | `app/rag/claims.py`, `tests/unit/test_claims.py` (10 pruebas) |
 | Query Planner adaptativo | **IMPLEMENTED + TESTED (V3)** | `app/rag/planner.py`; 12 pruebas; plan visible en query y SSE |
+| Chunking adaptativo | **IMPLEMENTED + TESTED (V3)** | `pipeline/chunking_policy.py`; 6 perfiles; 8 pruebas |
+| Orquestador multiagente | **IMPLEMENTED + TESTED (V3)** | `rag/agents.py`; 6 agentes y bloqueo por scope; 9 pruebas |
+| SDK Python | **IMPLEMENTED + TESTED (V3)** | `app/sdk/client.py`; 6 pruebas |
+| SBOM | **IMPLEMENTED + TESTED (V3)** | `security/sbom.py`; 6 pruebas |
 | NLI / cross-encoder real | **NOT_IMPLEMENTED** | No hay modelo NLI local; el nivel 3 es léxico y se declara |
 | Multimodal VLM | PARTIALLY_IMPLEMENTED | Ruta VLM opcional existe; no hay corpus VLM verificable en este entorno |
 | Memoria de conocimiento (Engine 10) | **IMPLEMENTED + TESTED (V3)** | `knowledge_memory` + TTL + auditoría; 10 pruebas; no se usa como evidencia |
