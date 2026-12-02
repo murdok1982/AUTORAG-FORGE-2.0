@@ -1,9 +1,9 @@
 # AUTONOMOUS EXECUTION BACKLOG
 
-- **Project Name:** AutoRAG-Forge 2.0
-- **Current Phase:** `PHASE_13` (hardening) + backlog P2 declarado
-- **Progress:** `70 / 70` tareas verificadas del alcance P0/P1 (`100%`); 5 tareas P2 pendientes declaradas
-- **Release:** `CONDITIONAL` (sin CRITICAL/HIGH abiertos; ver riesgos P2)
+- **Project Name:** AutoRAG-Forge 3.0 (evolución incremental sobre 2.0)
+- **Current Phase:** `PHASE 0/1 V3` (auditoría + normalización SDD)
+- **Progress:** 70/75 tareas V2 verificadas; 5 P2 declaradas; backlog V3 abierto en §PHASE V3
+- **Release:** `CONDITIONAL` (sin CRITICAL/HIGH abiertos; ver `RISK_REGISTER.md`)
 - **State Legend:**
   - `- [ ]` Pending
   - `- [~]` In Progress
@@ -719,3 +719,74 @@
 - [ ] **T-073** Aislamiento de red por namespace para parsers (requiere privilegios; no Docker).
 - [ ] **T-074** Benchmark 1M chunks y concurrencia multi-worker.
 - [ ] **T-075** Actualización de KaTeX a 0.19.x (4 advisories LOW; cambio breaking).
+
+---
+
+## PHASE V3: EVOLUCIÓN 3.0 (2026-12-02)
+
+> Los estados se calculan a partir de evidencia ejecutada. Una tarea solo pasa a
+> `[x]` cuando el código está conectado, las pruebas existen y se han ejecutado.
+
+- [x] **V3-001** Auditoría de baseline y registro de estado real.
+  - **Agente:** @chief-architect + @qa-verifier
+  - **Archivos:** `.factory/AUDIT_V3.md`, `BASELINE.md`, `RISK_REGISTER.md`,
+    `TECHNICAL_DEBT.md`, `COMPATIBILITY_MATRIX.md`
+  - **Evidencia:** suite 269 PASS baseline; cifras de cobertura; 28/43 refs SPEC
+    no resolubles; hallazgos A-01…A-07.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **V3-002** Integridad de citas: rechazo de CIT inexistentes y paridad SSE.
+  - **Agente:** @evidence-engineer + @security-redteam
+  - **Archivos:** `backend/app/rag/citations.py`, `rag/service.py`,
+    `api/routes/chat.py`, `tests/unit/test_citations.py`,
+    `tests/integration/test_citation_parity.py`
+  - **Criterios:** ningún `CIT-*` no verificado sobrevive; normal y SSE
+    seleccionan las mismas citas; `/citations/validate` usa la validación
+    canónica.
+  - **Verificación:** `uv run pytest tests/unit/test_citations.py
+    tests/security/test_citation_tampering.py
+    tests/integration/test_citation_parity.py -q`
+  - **Resultado:** PASS; commit `ce9c544`.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [x] **V3-003** Motor de afirmaciones y verificación en tres niveles.
+  - **Agente:** @evidence-engineer
+  - **Archivos:** `backend/app/rag/claims.py`, `contracts.py`, `rag/service.py`,
+    `tests/unit/test_claims.py`
+  - **Criterios:** claims atómicos tipados; sin evidencia →
+    `INSUFFICIENT_EVIDENCE`; nivel 3 declarado como `lexical_overlap`; claims
+    persistidos y presentes en SSE.
+  - **Verificación:** `uv run pytest tests/unit/test_claims.py
+    tests/integration/test_citation_parity.py -q`
+  - **Resultado:** 10 pruebas unitarias + paridad PASS; commit `f7aa5bb`.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
+
+- [~] **V3-004** Normalización SDD: referencias de verificación y pruebas faltantes.
+  - **Agente:** @qa-verifier
+  - **Archivos:** `.factory/SPEC.md`, `backend/tests/integration/`
+  - **Criterios:** las 43 referencias resuelven a archivo/función existente; se
+    añaden pruebas de conversaciones y degradación Ollama.
+  - **Estado:** `- [~]` · **Retries:** `0/3`
+
+- [ ] **V3-005** Query Planner adaptativo con justificación y métricas.
+- [ ] **V3-006** Chunking adaptativo por formato/estructura con experimentos.
+- [ ] **V3-007** Grafo temporal: intervalos de validez y contradicciones temporales.
+- [ ] **V3-008** Orquestador multiagente con supervisor, presupuesto y límites.
+- [ ] **V3-009** Parsers HTML/CSV/XLSX/PPTX/JSON/XML en el registro extensible.
+- [ ] **V3-010** Evaluation Lab ampliado con benchmarks reproducibles y regresiones.
+- [ ] **V3-011** Memoria de conocimiento con procedencia, caducidad y auditoría.
+- [ ] **V3-012** Resource Intelligence: backpressure medido y benchmarks 250k/500k.
+- [ ] **V3-013** Model & Index Registry unificado con rollback.
+- [ ] **V3-014** Intelligence Workspace: Evidence Explorer, Agent Monitor, Benchmarks.
+- [ ] **V3-015** Security hardening: cifrado en reposo, SBOM y supply chain.
+- [ ] **V3-016** SDK Python tipado para integraciones locales.
+- [ ] **V3-017** Cobertura global 90 % con módulos críticos ≥ 95 %.
+
+### Evidencia V3 ejecutada
+
+| Fecha | Tarea | Comando | Resultado |
+|---|---|---|---|
+| 2026-12-02 | V3-002 | `pytest tests/unit/test_citations.py tests/integration/test_citation_parity.py` | PASS |
+| 2026-12-02 | V3-003 | `pytest tests/unit/test_claims.py` | 10 PASS |
+| 2026-12-02 | Suite completa | `uv run pytest -q` | 287 PASS |
+| 2026-12-02 | Lint/tipos | `ruff check . && mypy app` | limpio |

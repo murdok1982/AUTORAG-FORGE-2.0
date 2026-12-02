@@ -38,3 +38,33 @@
 | R-25 | OCR bajo 2048 MB de RLIMIT_AS se bloquea | LOW | Documentado | Default 3072 MB configurable |
 | R-26 | Sin juez semántico LLM en evaluación | MEDIUM | Declarado | Métricas léxicas explícitas; no se presentan como veredicto |
 | R-27 | Cobertura global 84% (<85% objetivo) | LOW | Declarado | Módulos críticos 82–98%; tests nuevos en suites |
+
+---
+
+## REGISTRO V3 (2026-12-02)
+
+> IDs nuevos con prefijo `R3-` para evitar la duplicidad `R-20` del registro
+> histórico anterior. El registro previo se conserva como evidencia.
+
+| ID | Riesgo | Prob. | Impacto | Mitigación / evidencia | Estado |
+|---|---|---|---|---|---|
+| R3-01 | Cita inexistente sobrevive al filtrado | Media | Alto | Corregido en `ce9c544`: neutralización total y sin sustitución arbitraria; paridad SSE probada | **Mitigado** |
+| R3-02 | Divergencia normal vs SSE en validación | Media | Alto | `RagService._finalize` único; `test_citation_parity.py` | **Mitigado** |
+| R3-03 | Afirmación sin respaldo presentada como hecho | Media | Alto | `claims.py`: `INSUFFICIENT_EVIDENCE`/`UNKNOWN`; nunca FACT sin evidencia | **Mitigado (léxico)** |
+| R3-04 | Nivel 3 léxico confundido con NLI/certeza | Media | Medio | `method=lexical_overlap` + nota explícita en `claim_summary` y limitaciones | **Declarado** |
+| R3-05 | Referencias de verificación SDD falsas | Alta | Alto | Detectadas 28/43; V3-004 en curso | **Abierto** |
+| R3-06 | Cobertura 83 % < 90 % | Alta | Medio | Tests nuevos por módulo crítico; V3-017 | **Abierto** |
+| R3-07 | Sin Query Planner: recuperación fija | Media | Medio | V3-005 | **Abierto** |
+| R3-08 | Sin memoria de conocimiento auditable | Media | Medio | V3-011 | **Abierto** |
+| R3-09 | Sin cifrado en reposo | Baja | Alto | V3-015 | **Abierto** |
+| R3-10 | Sin SBOM/reproducibilidad de build | Media | Medio | V3-015 | **Abierto** |
+| R3-11 | Formatos documentales no cubiertos | Media | Medio | V3-009 | **Abierto** |
+| R3-12 | Escala >250k chunks no medida | Media | Medio | V3-012 | **Abierto** |
+| R3-13 | Multimodal no verificable sin VLM local | Alta | Bajo | Degradación honesta; no se declara verificado | **Declarado** |
+| R3-14 | Frontend sin Evidence Explorer/Agent Monitor | Media | Bajo | V3-014 | **Abierto** |
+| R3-15 | KaTeX advisory LOW | Baja | Bajo | `rehype-sanitize`; actualización breaking T-075 | **Aceptado** |
+
+### Regla de gate
+Ningún `R3-*` con impacto Alto puede permanecer **Abierto** en una release
+declarada lista. Los riesgos **Declarados** deben aparecer en `/system/health`
+o en las limitaciones de la respuesta cuando afecten al resultado.
