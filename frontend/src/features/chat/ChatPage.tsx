@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { api, streamChat } from "../../api/client";
 import type {
+  AgentTrace,
   ChatResponse,
   Citation,
   Claim,
@@ -41,6 +42,7 @@ import { EmptyState, SkeletonRows } from "../../components/ui/States";
 import { useToast } from "../../components/ui/toast-context";
 import { formatDate, percent, truncate } from "../../lib/format";
 import { claimCoverageLabel, claimLabel, claimTone } from "../../lib/claims";
+import { agentLabel, agentSummary, agentTone } from "../../lib/agents";
 
 const MODES = [
   { value: "HYBRID", label: "Híbrido", hint: "BM25 + vectorial + RRF" },
@@ -68,6 +70,7 @@ interface UiMessage {
   invalid?: string[];
   claims?: Claim[];
   claimSummary?: ClaimSummary;
+  agents?: AgentTrace;
   streaming?: boolean;
 }
 
@@ -83,6 +86,10 @@ function messageFromServer(message: Message): UiMessage {
     claimSummary:
       message.meta.claim_summary && typeof message.meta.claim_summary === "object"
         ? (message.meta.claim_summary as ClaimSummary)
+        : undefined,
+    agents:
+      message.meta.agents && typeof message.meta.agents === "object"
+        ? (message.meta.agents as AgentTrace)
         : undefined,
   };
 }
@@ -247,6 +254,7 @@ export default function ChatPage() {
                       invalid: (data.invalid_citations as string[] | undefined) ?? [],
                       claims: (data.claims as Claim[] | undefined) ?? [],
                       claimSummary: data.claim_summary as ClaimSummary | undefined,
+                      agents: data.agents as AgentTrace | undefined,
                       streaming: false,
                     }
                   : message,
@@ -672,6 +680,37 @@ export default function ChatPage() {
                   Abrir en el visor
                 </Link>
               </Button>
+            </div>
+          )}
+          {lastAssistant?.agents && lastAssistant.agents.steps.length > 0 && (
+            <div className="border-t border-line px-3 py-2.5">
+              <div className="flex items-center justify-between">
+                <p className="flex items-center gap-1 text-[9px] uppercase tracking-[0.14em] text-muted">
+                  <Bot size={10} /> Agentes
+                </p>
+                <Badge tone={lastAssistant.agents.security_failed ? "danger" : lastAssistant.agents.approved ? "success" : "warning"}>
+                  {agentSummary(
+                    lastAssistant.agents.approved,
+                    lastAssistant.agents.security_failed,
+                  )}
+                </Badge>
+              </div>
+              <ul className="mt-1.5 space-y-1">
+                {lastAssistant.agents.steps.map((step) => (
+                  <li
+                    key={step.agent}
+                    className="flex items-start justify-between gap-2 rounded-md border border-line px-2 py-1"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[10px] font-medium text-ink">
+                        {agentLabel(step.agent)}
+                      </p>
+                      <p className="truncate text-[9px] text-muted">{step.detail}</p>
+                    </div>
+                    <Badge tone={agentTone(step.status)}>{step.status}</Badge>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {lastAssistant?.claims && lastAssistant.claims.length > 0 && (

@@ -172,6 +172,26 @@ export interface ClaimSummary {
   note: string;
 }
 
+export type AgentStatus = "OK" | "WARN" | "FAILED" | "SKIPPED";
+
+export interface AgentStep {
+  agent: string;
+  status: AgentStatus;
+  detail: string;
+  latency_ms: number;
+}
+
+export interface AgentTrace {
+  engine: string;
+  steps: AgentStep[];
+  approved: boolean;
+  security_failed: boolean;
+  iterations: number;
+  budget_steps: number;
+  model_calls: number;
+  note: string;
+}
+
 export interface RetrievalPlan {
   engine: string;
   profile: {
@@ -228,6 +248,7 @@ export interface ChatResponse {
   citations: Citation[];
   claims: Claim[];
   claim_summary: ClaimSummary;
+  agents: AgentTrace;
   retrieval: RetrievalSummary;
   limitations: string[];
   latency_ms: number;
