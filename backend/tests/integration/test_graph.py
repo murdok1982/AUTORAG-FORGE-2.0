@@ -93,6 +93,21 @@ def test_entity_detail_and_relations(client: TestClient) -> None:
     assert relations["total"] == 1
 
 
+def test_graph_provenance_is_preserved(client: TestClient) -> None:
+    source, _, doc_id = _seed_graph(client)
+    detail = client.get(f"/api/v1/entities/{source}").json()
+    mention = detail["mentions"][0]
+    relation = detail["relations"][0]
+    for link in (mention, relation):
+        assert link["doc_id"] == doc_id
+        assert link["chunk_id"] == "chk_g1"
+        assert link["page"] == 1
+        assert link["excerpt"]
+        assert link["confidence"] == 0.9
+        assert link["extractor_model"] == "test"
+    assert detail["documents"][0]["id"] == doc_id
+
+
 def test_merge_and_revert_endpoint(client: TestClient) -> None:
     source, target, _ = _seed_graph(client)
     response = client.post(

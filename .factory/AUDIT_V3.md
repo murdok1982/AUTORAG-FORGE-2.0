@@ -110,7 +110,12 @@ automatizada ejecutada), **VERIFIED** (prueba + inspección independiente),
   comandos de shell usados como nombre de test.
 - **Consecuencia:** los `[x]` de `SPEC.md` no eran verificables tal como se
   citan. Debe corregirse la referencia o añadirse la prueba real.
-- **Estado:** **pendiente** (ver `TASKS.md` V3-02/V3-03). No se marca cerrado.
+- **Corrección (`V3-004`):** se corrigieron las 43 referencias y se añadieron
+  las pruebas faltantes reales: `test_conversations.py` (6),
+  `test_ollama_degradation.py` (3), `test_graph_provenance_is_preserved`,
+  `test_reindex_is_idempotent` y `sanitize.test.ts` (4).
+- **Verificación:** script de contraste archivo/función → **0 no resolubles**;
+  suite **298 PASS**. **Estado: RESUELTO.**
 
 ### A-06 — Cobertura insuficiente en módulos críticos (MEDIUM)
 

@@ -761,12 +761,18 @@
   - **Resultado:** 10 pruebas unitarias + paridad PASS; commit `f7aa5bb`.
   - **Estado:** `- [x]` · **Retries:** `0/3`
 
-- [~] **V3-004** Normalización SDD: referencias de verificación y pruebas faltantes.
+- [x] **V3-004** Normalización SDD: referencias de verificación y pruebas faltantes.
   - **Agente:** @qa-verifier
-  - **Archivos:** `.factory/SPEC.md`, `backend/tests/integration/`
+  - **Archivos:** `.factory/SPEC.md`, `backend/tests/integration/test_conversations.py`,
+    `test_ollama_degradation.py`, `test_graph.py`, `test_indexing.py`,
+    `frontend/src/lib/__tests__/sanitize.test.ts`
   - **Criterios:** las 43 referencias resuelven a archivo/función existente; se
-    añaden pruebas de conversaciones y degradación Ollama.
-  - **Estado:** `- [~]` · **Retries:** `0/3`
+    añaden pruebas de conversaciones, degradación Ollama, procedencia de grafo,
+    reindexación idempotente y saneado XSS.
+  - **Verificación:** `uv run pytest -q` (298 PASS) + `bash scripts/frontend.sh
+    typecheck && lint && test` (20 PASS).
+  - **Resultado:** 0 referencias no resolubles; commit `V3-004`.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
 
 - [ ] **V3-005** Query Planner adaptativo con justificación y métricas.
 - [ ] **V3-006** Chunking adaptativo por formato/estructura con experimentos.

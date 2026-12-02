@@ -162,8 +162,13 @@ async def validate_citations_endpoint(
             )
             chunk = container.chunks.find(citation.chunk_id)
             doc = container.documents.find(citation.doc_id)
-            valid = validate_citation(
-                citation, chunk, doc.get("title") if doc else None
+            expected_title = (
+                doc.get("title") if doc and citation.doc_title else None
+            )
+            valid = bool(
+                chunk
+                and doc
+                and validate_citation(citation, chunk, expected_title)
             )
             results.append(
                 {

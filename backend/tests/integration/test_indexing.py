@@ -92,6 +92,25 @@ def test_index_version_activation_and_rollback(container: ServiceContainer) -> N
     assert {item["version"] for item in versions} == {"v1", "v2"}
 
 
+def test_reindex_is_idempotent(container: ServiceContainer) -> None:
+    container.vector.initialize()
+    collection = collection_name("reindex-8")
+    assert container.vector.ensure_collection(collection, 8)
+    point = {
+        "id": "chk_reindex",
+        "vector": [0.3] * 8,
+        "payload": {"chunk_id": "chk_reindex", "doc_id": "doc_x"},
+    }
+    container.vector.upsert(collection, [point])
+    container.vector.upsert(collection, [point])
+    assert container.vector.count(collection) == 1
+    updated = {**point, "vector": [0.7] * 8}
+    container.vector.upsert(collection, [updated])
+    assert container.vector.count(collection) == 1
+    hits = container.vector.search(collection, [0.7] * 8, limit=5)
+    assert [hit.chunk_id for hit in hits].count("chk_reindex") == 1
+
+
 @pytest.mark.asyncio
 async def test_outbox_flush_and_reconcile(container: ServiceContainer) -> None:
     from app.bootstrap import start_services
