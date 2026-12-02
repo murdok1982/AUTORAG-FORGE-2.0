@@ -15,7 +15,12 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { api } from "../../api/client";
-import type { EntityRecord, GraphEdge, GraphNode } from "../../api/types";
+import type {
+  EntityRecord,
+  GraphEdge,
+  GraphNode,
+  TemporalHistoryItem,
+} from "../../api/types";
 import { useEntity, useGraph } from "../../hooks/useApi";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -23,6 +28,7 @@ import { Input, Select } from "../../components/ui/Fields";
 import { Panel } from "../../components/ui/Panel";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/States";
 import { truncate } from "../../lib/format";
+import { formatValidity } from "../../lib/temporal";
 import { GraphCanvas } from "./GraphCanvas";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -47,6 +53,13 @@ const RELATION_LABELS: Record<string, string> = {
 
 function EntityInspector({ entityId }: { entityId: string }) {
   const { data, isLoading, isError, error, refetch } = useEntity(entityId);
+  const history = useQuery({
+    queryKey: ["entity-history", entityId],
+    queryFn: () =>
+      api.get<{ items: TemporalHistoryItem[]; counts: Record<string, number> }>(
+        `/entities/${entityId}/history`,
+      ),
+  });
 
   if (isLoading) {
     return (
@@ -113,6 +126,11 @@ function EntityInspector({ entityId }: { entityId: string }) {
                 <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted">
                   {truncate(relation.excerpt, 150)}
                 </p>
+                {relation.valid_from && (
+                  <p className="mt-1 font-mono text-[9px] text-[var(--text-dim)]">
+                    vigente {formatValidity(relation.valid_from, relation.valid_to)}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -143,6 +161,31 @@ function EntityInspector({ entityId }: { entityId: string }) {
         </div>
       </div>
 
+      {history.data && history.data.items.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-[9.5px] uppercase tracking-[0.14em] text-muted">
+            Historial temporal
+          </p>
+          <div className="space-y-1">
+            {history.data.items.slice(0, 6).map((item) => (
+              <div key={`${item.kind}-${item.id}`} className="rounded-md border border-line p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge tone={item.kind === "claim" ? "info" : "accent"}>
+                    {item.kind === "claim" ? "afirmación" : "relación"}
+                  </Badge>
+                  <span className="font-mono text-[9px] text-[var(--text-dim)]">
+                    {formatValidity(item.valid_from, item.valid_to, item.observed_at)}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted">
+                  {truncate(item.text, 140)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div>
         <p className="mb-1.5 text-[9.5px] uppercase tracking-[0.14em] text-muted">Documentos</p>
         <div className="space-y-1">
@@ -169,6 +212,7 @@ export default function GraphPage() {
   const [relationType, setRelationType] = useState("");
   const [community, setCommunity] = useState("");
   const [search, setSearch] = useState("");
+  const [asOf, setAsOf] = useState("");
   const [depth, setDepth] = useState(1);
   const [pathTarget, setPathTarget] = useState("");
   const graph = useGraph({
@@ -176,6 +220,7 @@ export default function GraphPage() {
     relation_type: relationType,
     community,
     q: weighted || undefined,
+    as_of: asOf || undefined,
     limit: 400,
   });
 
@@ -300,6 +345,14 @@ export default function GraphPage() {
             </option>
           ))}
         </Select>
+        <Input
+          type="date"
+          aria-label="Fecha de corte temporal"
+          title="Ver el grafo tal como era en esta fecha"
+          value={asOf}
+          onChange={(event) => setAsOf(event.target.value)}
+          className="w-40"
+        />
         <div className="ml-auto flex items-center gap-1.5">
           <Button
             variant="ghost"
@@ -310,6 +363,7 @@ export default function GraphPage() {
               setRelationType("");
               setCommunity("");
               setSearch("");
+              setAsOf("");
             }}
           >
             Limpiar

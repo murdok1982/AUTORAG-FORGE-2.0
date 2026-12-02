@@ -102,6 +102,7 @@ export function useGraph(params: {
   relation_type?: string;
   community?: string;
   q?: string;
+  as_of?: string;
   limit?: number;
 } = {}) {
   const query = new URLSearchParams();

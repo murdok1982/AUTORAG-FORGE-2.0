@@ -95,6 +95,23 @@ export interface RelationRecord {
   page: number | null;
   excerpt: string;
   doc_title?: string;
+  valid_from?: string | null;
+  valid_to?: string | null;
+}
+
+export interface TemporalHistoryItem {
+  id: string;
+  kind: string;
+  observed_at: string;
+  valid_from: string | null;
+  valid_to: string | null;
+  text: string;
+  doc_id: string;
+  chunk_id: string;
+  page: number | null;
+  confidence: number;
+  source_name: string | null;
+  target_name: string | null;
 }
 
 export interface Insight {
