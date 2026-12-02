@@ -556,7 +556,10 @@ export default function ChatPage() {
                             </span>
                           )}
                           {message.citations.length > 0 && (
-                            <span className="flex items-center gap-1 text-[10px] text-accent">
+                            <span
+                              data-testid="citations-verified"
+                              className="flex items-center gap-1 text-[10px] text-accent"
+                            >
                               <Check size={10} /> {message.citations.length} citas verificadas
                             </span>
                           )}

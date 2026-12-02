@@ -48,7 +48,9 @@ test("flujo completo: dashboard, ingesta, biblioteca, chat, grafo e índice", as
   await expect(page.getByRole("heading", { name: "Knowledge Chat" })).toBeVisible();
   await page.getByLabel("Pregunta").fill("¿Qué relación tiene GraphRAG con Knowledge Graph?");
   await page.getByRole("button", { name: "Enviar" }).click();
-  await expect(page.getByText("citas verificadas")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("citations-verified")).toContainText("citas verificadas", {
+    timeout: 60_000,
+  });
   await expect(page.getByText("CIT-").first()).toBeVisible();
 
   await page.goto("/graph");
