@@ -2,7 +2,7 @@
 
 - **Project Name:** AutoRAG-Forge 3.0 (evolución incremental sobre 2.0)
 - **Current Phase:** `PHASE 0/1 V3` (auditoría + normalización SDD)
-- **Progress:** 70/75 tareas V2 verificadas; 5 P2 declaradas; backlog V3 abierto en §PHASE V3
+- **Progress:** calculado con `bash scripts/progress.sh` → **82/92 verificadas (89,1 %)**; 3 en curso y 7 pendientes (2026-12-02)
 - **Release:** `CONDITIONAL` (sin CRITICAL/HIGH abiertos; ver `RISK_REGISTER.md`)
 - **State Legend:**
   - `- [ ]` Pending
