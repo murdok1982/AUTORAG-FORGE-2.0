@@ -11,6 +11,7 @@ from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from app.core.container import ServiceContainer
+from app.core.security import ALLOWED_EXTENSIONS
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ class _Handler(FileSystemEventHandler):
         path = Path(str(event.src_path))
         if path.name.startswith("."):
             return
-        if path.suffix.lower() not in {".pdf", ".epub", ".docx", ".txt", ".md", ".markdown"}:
+        if path.suffix.lower() not in ALLOWED_EXTENSIONS:
             return
         self.loop.call_soon_threadsafe(self.event.set)
 
