@@ -78,7 +78,7 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con una col
 | **SDK y SBOM** | Cliente Python loopback y SBOM CycloneDX local | `app/sdk`, `app/security/sbom.py` |
 | **03 · Temporal Graph** | Intervalos de validez, consultas `as_of` e historial de entidad | migración 008, 4 pruebas |
 
-Estados honestos: el respaldo semántico de claims es **léxico** (`lexical_overlap`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global de pruebas es 85 %, no 90 %. Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE.md` y `.factory/TECHNICAL_DEBT.md`.
+Estados honestos: el respaldo semántico de claims es **léxico** (`lexical_overlap`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global de pruebas es 86 %, no 90 %. Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE.md` y `.factory/TECHNICAL_DEBT.md`.
 
 ### Seguridad por diseño
 
@@ -259,7 +259,7 @@ AUTORAG-FORGE-2.0/
 │   │   ├── evaluation/        # métricas y benchmarks
 │   │   ├── backup/            # snapshots y restore aislado
 │   │   └── resources/         # perfiles ECO/BALANCED/PERFORMANCE/MANUAL
-│   ├── tests/                 # 407 pruebas: unit, integration, security, e2e, perf
+│   ├── tests/                 # 408 pruebas: unit, integration, security, e2e, perf
 │   └── pyproject.toml
 ├── frontend/                  # React 18 + TypeScript + Vite + Tailwind + Cytoscape
 │   ├── src/features/          # dashboard, ingestion, chat, library, graph, …
@@ -277,8 +277,8 @@ AUTORAG-FORGE-2.0/
 
 | Comprobación | Comando | Resultado |
 | --- | --- | --- |
-| Backend (407 tests) | `cd backend && uv run pytest -q` | **407 passed** |
-| Cobertura | `uv run pytest --cov=app` | **85 %** (7 726 statements) |
+| Backend (408 tests) | `cd backend && uv run pytest -q` | **408 passed** |
+| Cobertura | `uv run pytest --cov=app` | **86 %** (8 142 statements) |
 | Lint backend | `uv run ruff check app tests` | 0 errores |
 | Tipos backend | `uv run mypy app` | 0 errores (84 módulos) |
 | Frontend tipos/lint | `bash scripts/frontend.sh typecheck && … lint` | 0 errores |
@@ -365,7 +365,7 @@ make audit          # pip-audit + npm audit
 - **Un solo proceso**: Qdrant embebido no admite escritores multiproceso. Para bibliotecas muy grandes, usar Qdrant server local (el adaptador está aislado en `app/vector/store.py`).
 - **Escalado léxico:** FTS5+BM25 es lineal con las coincidencias; medido 208,6 ms p95 a 100k chunks. Para >250k se requiere sharding/motor léxico dedicado (T-072); no se declara soporte de 1M chunks.
 - **Sandbox sin namespace de red:** los parsers no reciben URLs ni credenciales, pero no hay aislamiento de red por namespace (T-073).
-- **Cobertura 85%:** por debajo del objetivo 90% de V3; los módulos nuevos están entre 81% y 99%. No se rebajaron pruebas.
+- **Cobertura 86%:** por debajo del objetivo 90% de V3; los módulos nuevos están entre 81% y 99%. No se rebajaron pruebas.
 - **No multiusuario**: pensado para un operador local; no exponer en `0.0.0.0` sin autenticación de proxy.
 
 ---

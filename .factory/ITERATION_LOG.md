@@ -146,14 +146,14 @@ sin reescribir lo que funcionaba y sin declarar capacidades no demostradas.
 
 ### Verificación ejecutada
 ```text
-backend: 379 passed · ruff OK · mypy OK (102 módulos)
-frontend: typecheck OK · eslint OK · 30 Vitest PASS · build OK
+backend: 408 passed · ruff OK · mypy OK (103 módulos)
+frontend: typecheck OK · eslint OK · 30 Vitest PASS · build OK · E2E 1 PASS (7,2 s)
 SPEC: 0 referencias de verificación no resolubles
 migraciones: 001..008 aplicadas e idempotentes
 ```
 
 ### Brechas declaradas
-- Cobertura global 85 % (< 90 %).
+- Cobertura global 86 % (< 90 %).
 - Nivel 3 de claims es léxico, no NLI.
 - Contradicciones temporales semánticas y Agent routing por rol pendientes.
 - Sin cifrado en reposo.

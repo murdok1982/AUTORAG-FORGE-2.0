@@ -272,7 +272,7 @@ No se autoriza exponer la API en redes no confiables ni presentar este informe c
 
 ```text
 BASELINE EJECUTADO
-  backend: 269 PASS → 407 PASS tras V3
+  backend: 269 PASS → 408 PASS tras V3
   frontend: 20 PASS (typecheck + eslint + vitest) + build Vite
   ruff: OK · mypy: OK (97 módulos)
 
@@ -287,7 +287,7 @@ IMPLEMENTADO Y VERIFICADO EN V3
   ✓ SPEC.md sin referencias de verificación no resolubles
 
 ABIERTO / DECLARADO
-  · Cobertura global 85 % < 90 % (TECHNICAL_DEBT TD-02)
+  · Cobertura global 86 % < 90 % (TECHNICAL_DEBT TD-02)
   · NLI real / cross-encoder (nivel 3 es léxico)
   · Grafo temporal, multiagente, benchmarks 250k+, cifrado en reposo, SDK
   · Agent Monitor y Benchmark UI pendientes (V3-014 parcial)
