@@ -148,3 +148,22 @@ Las 4 vulnerabilidades LOW restantes afectan a plugins de Markdown (ReDoS de baj
 ## 8. Reporte responsable
 
 No publiques documentos privados ni exploits. Abre un issue privado en el repositorio o contacta al mantenedor indicando versión, impacto y reproducción mínima sin datos reales.
+
+---
+
+## Cadena de suministro y SBOM (3.0)
+
+- `bash scripts/sbom.sh [salida.json]` genera un SBOM **CycloneDX 1.5** local
+  leyendo `backend/uv.lock` y `frontend/package-lock.json`; no usa red.
+- Cada componente incluye `purl` (`pkg:pypi/...` o `pkg:npm/...`).
+- `pip-audit` y `npm audit` siguen siendo los escáneres de vulnerabilidades;
+  el SBOM es trazabilidad, no un veredicto de seguridad.
+
+## Evidencia y memoria
+
+- Las citas se validan contra el chunk persistido, su hash SHA-256 y sus
+  páginas; un `CIT` inexistente se neutraliza y nunca se sustituye.
+- La memoria de conocimiento exige `provenance.source`, tiene TTL y auditoría,
+  y **no** se inyecta en el prompt ni se presenta como evidencia.
+- El auditor de seguridad del supervisor bloquea la entrega si detecta
+  fragmentos fuera del scope autorizado.
