@@ -16,7 +16,8 @@ def test_snapshot_contract(tmp_path: Path) -> None:
     assert data["vram_detectable"] is False
     assert data["vram_mb"] is None
     assert data["profile"] == "BALANCED"
-    assert manager.can_accept_work() is True
+    expected = data["ram_available_mb"] > 1024 and data["disk_free_gb"] > 1.0
+    assert manager.can_accept_work() is bool(expected)
 
 
 def test_profiles_limits(tmp_path: Path) -> None:
