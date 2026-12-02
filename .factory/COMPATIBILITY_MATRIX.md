@@ -39,7 +39,9 @@
 | 004 | `004_metric_samples.sql` | histórico de métricas | Estable |
 | 005 | `005_artifact_registry.sql` | registro unificado (modelos, parsers, índices, datasets) | Estable (V3) |
 | 006 | `006_knowledge_memory.sql` | memoria de conocimiento con procedencia y TTL | Estable (V3) |
-| 007+ | *(pendiente V3)* | evolución temporal del grafo | Debe ser aditiva y con checksum |
+| 007 | `007_eval_claims.sql` | claims persistidos por resultado de evaluación | Estable (V3) |
+| 008 | `008_temporal_graph.sql` | intervalos de validez en relaciones y claims | Estable (V3) |
+| 009+ | *(pendiente V3)* | cifrado/supply chain | Debe ser aditiva y con checksum |
 
 **Invariante:** `app/db/migrate.py` verifica checksum; una migración aplicada no
 puede modificarse. Cualquier cambio de esquema V3 requiere un archivo nuevo.

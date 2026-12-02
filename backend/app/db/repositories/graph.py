@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, ValidationError
 from app.core.utils import new_id, utcnow
 from app.db.connection import Database
 
@@ -172,16 +172,19 @@ class GraphRepository:
         confidence: float,
         extractor_model: str,
         description: str | None = None,
+        valid_from: str | None = None,
+        valid_to: str | None = None,
     ) -> bool:
         if source_entity_id == target_entity_id:
             return False
+        _validate_window(valid_from, valid_to)
         with self.db.transaction() as conn:
             cursor = conn.execute(
                 """
                 INSERT OR IGNORE INTO relations(id, source_entity_id, target_entity_id,
                     relation_type, description, confidence, doc_id, chunk_id, page, excerpt,
-                    extractor_model, extracted_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                    extractor_model, extracted_at, valid_from, valid_to)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 (
                     new_id("rel"),
@@ -196,21 +199,26 @@ class GraphRepository:
                     excerpt[:1200],
                     extractor_model,
                     utcnow(),
+                    valid_from,
+                    valid_to,
                 ),
             )
             return cursor.rowcount > 0
 
-    def relations_for_entity(self, entity_id: str) -> list[dict[str, Any]]:
+    def relations_for_entity(
+        self, entity_id: str, *, as_of: str | None = None
+    ) -> list[dict[str, Any]]:
+        temporal, params = _as_of_clause(as_of)
         return self.db.query_all(
-            """
+            f"""
             SELECT r.*, s.name AS source_name, t.name AS target_name
             FROM relations r
             JOIN entities s ON s.id = r.source_entity_id
             JOIN entities t ON t.id = r.target_entity_id
-            WHERE r.source_entity_id = ? OR r.target_entity_id = ?
+            WHERE (r.source_entity_id = ? OR r.target_entity_id = ?){temporal}
             ORDER BY r.confidence DESC LIMIT 100
             """,
-            (entity_id, entity_id),
+            (entity_id, entity_id, *params),
         )
 
     def list_relations(
@@ -218,6 +226,7 @@ class GraphRepository:
         *,
         relation_type: str | None = None,
         doc_id: str | None = None,
+        as_of: str | None = None,
         page: int = 1,
         page_size: int = 50,
     ) -> tuple[list[dict[str, Any]], int]:
@@ -229,6 +238,12 @@ class GraphRepository:
         if doc_id:
             conditions.append("r.doc_id = ?")
             params.append(doc_id)
+        if as_of:
+            conditions.append(
+                "COALESCE(r.valid_from, r.extracted_at) <= ? "
+                "AND (r.valid_to IS NULL OR r.valid_to >= ?)"
+            )
+            params.extend([as_of, as_of])
         where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
         total = int(self.db.scalar(f"SELECT COUNT(*) FROM relations r {where}", tuple(params)) or 0)
         rows = self.db.query_all(
@@ -468,14 +483,81 @@ class GraphRepository:
     def all_entities(self) -> list[dict[str, Any]]:
         return self.db.query_all("SELECT * FROM entities WHERE merged_into IS NULL")
 
-    def all_relations(self) -> list[dict[str, Any]]:
+    def all_relations(self, *, as_of: str | None = None) -> list[dict[str, Any]]:
+        temporal, params = _as_of_clause(as_of, alias="r")
         return self.db.query_all(
-            """
+            f"""
             SELECT r.*, s.name AS source_name, t.name AS target_name
             FROM relations r JOIN entities s ON s.id=r.source_entity_id
             JOIN entities t ON t.id=r.target_entity_id
-            """
+            WHERE 1=1{temporal}
+            """,
+            tuple(params),
         )
+
+    def set_relation_validity(
+        self, relation_id: str, *, valid_from: str | None, valid_to: str | None
+    ) -> dict[str, Any]:
+        _validate_window(valid_from, valid_to)
+        row = self.db.query_one("SELECT id FROM relations WHERE id=?", (relation_id,))
+        if not row:
+            raise NotFoundError("Relación no encontrada")
+        with self.db.transaction() as conn:
+            conn.execute(
+                "UPDATE relations SET valid_from=?, valid_to=? WHERE id=?",
+                (valid_from, valid_to, relation_id),
+            )
+        return self.db.query_one("SELECT * FROM relations WHERE id=?", (relation_id,)) or {}
+
+    def set_claim_validity(
+        self, claim_id: str, *, valid_from: str | None, valid_to: str | None
+    ) -> dict[str, Any]:
+        _validate_window(valid_from, valid_to)
+        row = self.db.query_one("SELECT id FROM claims WHERE id=?", (claim_id,))
+        if not row:
+            raise NotFoundError("Afirmación no encontrada")
+        with self.db.transaction() as conn:
+            conn.execute(
+                "UPDATE claims SET valid_from=?, valid_to=? WHERE id=?",
+                (valid_from, valid_to, claim_id),
+            )
+        return self.db.query_one("SELECT * FROM claims WHERE id=?", (claim_id,)) or {}
+
+    def entity_history(
+        self, entity_id: str, *, limit: int = 100
+    ) -> dict[str, Any]:
+        """Cronología auditable de relaciones y afirmaciones de una entidad."""
+        self.get_entity(entity_id)
+        relations = self.db.query_all(
+            """
+            SELECT r.id, r.relation_type AS kind, r.extracted_at AS observed_at,
+                   r.valid_from, r.valid_to, r.excerpt AS text, r.doc_id, r.chunk_id,
+                   r.page, r.confidence, s.name AS source_name, t.name AS target_name
+            FROM relations r
+            JOIN entities s ON s.id=r.source_entity_id
+            JOIN entities t ON t.id=r.target_entity_id
+            WHERE r.source_entity_id=? OR r.target_entity_id=?
+            """,
+            (entity_id, entity_id),
+        )
+        claims = self.db.query_all(
+            """
+            SELECT c.id, 'claim' AS kind, c.extracted_at AS observed_at,
+                   c.valid_from, c.valid_to, c.text, c.doc_id, c.chunk_id, c.page,
+                   c.confidence, NULL AS source_name, NULL AS target_name
+            FROM claims c WHERE c.subject_entity_id=?
+            """,
+            (entity_id,),
+        )
+        items = sorted(
+            [*relations, *claims],
+            key=lambda item: (item.get("observed_at") or "", item["id"]),
+        )[:limit]
+        return {
+            "entity_id": entity_id,
+            "items": items,
+            "counts": {"relations": len(relations), "claims": len(claims)},
+        }
 
     def entity_types(self) -> list[str]:
         return [
@@ -542,3 +624,21 @@ class GraphRepository:
             return parsed if isinstance(parsed, dict) else {}
         except json.JSONDecodeError:
             return {}
+
+
+def _validate_window(valid_from: str | None, valid_to: str | None) -> None:
+    if valid_from and valid_to and valid_from > valid_to:
+        raise ValidationError(
+            "Intervalo temporal inválido: valid_from no puede ser posterior a valid_to",
+            details={"valid_from": valid_from, "valid_to": valid_to},
+        )
+
+
+def _as_of_clause(as_of: str | None, *, alias: str = "r") -> tuple[str, list[str]]:
+    if not as_of:
+        return "", []
+    return (
+        f" AND COALESCE({alias}.valid_from, {alias}.extracted_at) <= ?"
+        f" AND ({alias}.valid_to IS NULL OR {alias}.valid_to >= ?)",
+        [as_of, as_of],
+    )

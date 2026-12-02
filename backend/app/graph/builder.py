@@ -152,6 +152,7 @@ class GraphService:
         relation_type: str | None = None,
         community: str | None = None,
         query: str | None = None,
+        as_of: str | None = None,
         limit: int = 300,
     ) -> dict[str, Any]:
         community_map: dict[str, str] = {}
@@ -171,7 +172,7 @@ class GraphService:
         allowed = {entity["id"] for entity in entities}
         relations = [
             relation
-            for relation in self.repository.all_relations()
+            for relation in self.repository.all_relations(as_of=as_of)
             if relation["source_entity_id"] in allowed
             and relation["target_entity_id"] in allowed
             and (relation_type is None or relation["relation_type"] == relation_type)
@@ -216,7 +217,9 @@ class GraphService:
             },
         }
 
-    def subgraph(self, entity_id: str, depth: int = 1) -> dict[str, Any]:
+    def subgraph(
+        self, entity_id: str, depth: int = 1, *, as_of: str | None = None
+    ) -> dict[str, Any]:
         depth = max(1, min(depth, 2))
         graph = self.build(directed=False)
         if entity_id not in graph:
@@ -229,7 +232,7 @@ class GraphService:
         entity_lookup = {entity["id"]: entity for entity in self.repository.all_entities()}
         relations = [
             relation
-            for relation in self.repository.all_relations()
+            for relation in self.repository.all_relations(as_of=as_of)
             if relation["source_entity_id"] in neighborhood
             and relation["target_entity_id"] in neighborhood
         ]

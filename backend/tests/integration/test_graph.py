@@ -132,3 +132,70 @@ def test_communities_endpoint(client: TestClient) -> None:
     rebuild = client.post("/api/v1/graph/communities/rebuild")
     assert rebuild.status_code == 200
     assert rebuild.json()["communities"] >= 1
+
+
+def test_temporal_relation_filtering_and_history(client: TestClient) -> None:
+    source, _, doc_id = _seed_graph(client)
+    relations = client.get("/api/v1/relations").json()["items"]
+    relation_id = relations[0]["id"]
+    updated = client.patch(
+        f"/api/v1/relations/{relation_id}/validity",
+        json={"valid_from": "2020-01-01", "valid_to": "2021-12-31"},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["relation"]["valid_from"] == "2020-01-01"
+
+    inside = client.get("/api/v1/relations", params={"as_of": "2021-06-01"}).json()
+    assert inside["total"] == 1
+    outside = client.get("/api/v1/relations", params={"as_of": "2023-01-01"}).json()
+    assert outside["total"] == 0
+    graph = client.get("/api/v1/graph", params={"as_of": "2023-01-01"}).json()
+    assert graph["stats"]["edges"] == 0
+
+    history = client.get(f"/api/v1/entities/{source}/history").json()
+    relation_items = [item for item in history["items"] if item["kind"] == "dependency"]
+    assert relation_items
+    assert relation_items[0]["valid_from"] == "2020-01-01"
+    assert relation_items[0]["doc_id"] == doc_id
+
+
+def test_temporal_claim_history(client: TestClient) -> None:
+    source, _, doc_id = _seed_graph(client)
+    claim_id = client.app.state.container.graph.add_claim(
+        doc_id=doc_id,
+        chunk_id="chk_g1",
+        page=1,
+        text="GraphRAG depende de grafos de conocimiento.",
+        confidence=0.8,
+        extractor_model="test",
+        subject_entity_id=source,
+    )
+    updated = client.patch(
+        f"/api/v1/claims/{claim_id}/validity",
+        json={"valid_from": "2019-01-01", "valid_to": "2022-12-31"},
+    )
+    assert updated.status_code == 200, updated.text
+    history = client.get(f"/api/v1/entities/{source}/history").json()
+    claim_items = [item for item in history["items"] if item["kind"] == "claim"]
+    assert claim_items
+    assert claim_items[0]["valid_from"] == "2019-01-01"
+    assert claim_items[0]["text"].startswith("GraphRAG")
+
+
+def test_invalid_temporal_window_is_rejected(client: TestClient) -> None:
+    _seed_graph(client)
+    relation_id = client.get("/api/v1/relations").json()["items"][0]["id"]
+    response = client.patch(
+        f"/api/v1/relations/{relation_id}/validity",
+        json={"valid_from": "2024-01-01", "valid_to": "2023-01-01"},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_validity_of_missing_relation_is_404(client: TestClient) -> None:
+    response = client.patch(
+        "/api/v1/relations/rel_missing/validity",
+        json={"valid_from": "2020-01-01"},
+    )
+    assert response.status_code == 404

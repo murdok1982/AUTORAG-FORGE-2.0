@@ -25,6 +25,7 @@ async def graph(
     relation_type: str | None = None,
     community: str | None = None,
     q: str | None = Query(None, max_length=120),
+    as_of: str | None = Query(None, max_length=40),
     limit: int = Query(300, ge=10, le=1000),
     container: ServiceContainer = Depends(get_container),
 ) -> dict[str, Any]:
@@ -33,6 +34,7 @@ async def graph(
         relation_type=relation_type,
         community=community,
         query=q,
+        as_of=as_of,
         limit=limit,
     )
     payload["communities"] = container.graph.communities()
@@ -43,9 +45,10 @@ async def graph(
 async def subgraph(
     entity_id: str,
     depth: int = Query(1, ge=1, le=2),
+    as_of: str | None = Query(None, max_length=40),
     container: ServiceContainer = Depends(get_container),
 ) -> dict[str, Any]:
-    return _graph_service(container).subgraph(entity_id, depth)
+    return _graph_service(container).subgraph(entity_id, depth, as_of=as_of)
 
 
 @router.get("/graph/communities")
@@ -161,15 +164,56 @@ async def revert_merge(
     return {"merge_id": merge_id, "reverted": True}
 
 
+class ValidityPayload(BaseModel):
+    valid_from: str | None = Field(default=None, max_length=40)
+    valid_to: str | None = Field(default=None, max_length=40)
+
+
+@router.patch("/relations/{relation_id}/validity", dependencies=[Depends(require_admin)])
+async def set_relation_validity(
+    relation_id: str,
+    body: ValidityPayload,
+    container: ServiceContainer = Depends(get_container),
+) -> dict[str, Any]:
+    relation = container.graph.set_relation_validity(
+        relation_id, valid_from=body.valid_from, valid_to=body.valid_to
+    )
+    container.audit.log("relation_validity_updated", target=relation_id)
+    return {"relation": relation}
+
+
+@router.patch("/claims/{claim_id}/validity", dependencies=[Depends(require_admin)])
+async def set_claim_validity(
+    claim_id: str,
+    body: ValidityPayload,
+    container: ServiceContainer = Depends(get_container),
+) -> dict[str, Any]:
+    claim = container.graph.set_claim_validity(
+        claim_id, valid_from=body.valid_from, valid_to=body.valid_to
+    )
+    container.audit.log("claim_validity_updated", target=claim_id)
+    return {"claim": claim}
+
+
+@router.get("/entities/{entity_id}/history")
+async def entity_history(
+    entity_id: str,
+    limit: int = Query(100, ge=1, le=500),
+    container: ServiceContainer = Depends(get_container),
+) -> dict[str, Any]:
+    return container.graph.entity_history(entity_id, limit=limit)
+
+
 @router.get("/relations")
 async def list_relations(
     type: str | None = None,
     doc_id: str | None = None,
+    as_of: str | None = Query(None, max_length=40),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     container: ServiceContainer = Depends(get_container),
 ) -> dict[str, Any]:
     items, total = container.graph.list_relations(
-        relation_type=type, doc_id=doc_id, page=page, page_size=page_size
+        relation_type=type, doc_id=doc_id, as_of=as_of, page=page, page_size=page_size
     )
     return {"items": items, "total": total, "page": page, "page_size": page_size}

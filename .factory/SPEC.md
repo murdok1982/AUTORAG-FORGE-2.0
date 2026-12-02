@@ -276,3 +276,17 @@ Aplicación local monooperador. No hay cuentas remotas; el perímetro de segurid
 - [ ] Benchmark 1M chunks/multi-worker.
 - [ ] Namespace de red para parsers.
 - [ ] Actualización breaking de KaTeX 0.19.
+
+### Evidencia 3.0 (verificada)
+- [x] **AC-64:** El chunking elige perfil por formato, densidad y presupuesto de contexto, y la versión queda en cada chunk.
+  - *Test:* `backend/tests/unit/test_chunking_policy.py`
+- [x] **AC-65:** La evaluación calcula y persiste métricas de respaldo por afirmación por resultado.
+  - *Test:* `backend/tests/unit/test_metrics.py` y `backend/tests/integration/test_evaluation.py`
+- [x] **AC-66:** Existe un SDK Python tipado que solo acepta endpoints loopback y mapea errores uniformes.
+  - *Test:* `backend/tests/unit/test_sdk.py`
+- [x] **AC-67:** Se genera un SBOM CycloneDX 1.5 local desde los lockfiles, sin red.
+  - *Test:* `backend/tests/unit/test_sbom.py`
+- [x] **AC-68:** Toda respuesta incluye traza de agentes con aprobación del supervisor; un fallo de scope bloquea la entrega.
+  - *Test:* `backend/tests/unit/test_agents.py` y `backend/tests/integration/test_citation_parity.py`
+- [x] **AC-69:** Relaciones y afirmaciones admiten intervalos de validez; el grafo y `/relations` filtran por `as_of` y existe historial de entidad.
+  - *Test:* `backend/tests/integration/test_graph.py::test_temporal_relation_filtering_and_history`

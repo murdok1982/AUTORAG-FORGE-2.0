@@ -73,6 +73,10 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con una col
 | **07 · Multimodal (texto estructurado)** | HTML, CSV, JSON, XML, XLSX y PPTX con límites y detección por contenido | `parsers/structured.py`, 16 pruebas |
 | **10 · Memory & Evolution** | Memoria con procedencia, TTL y auditoría; no se usa como evidencia | migración 006, 10 pruebas |
 | **12 · Model & Index Registry** | Artefactos inmutables por checksum, activación y rollback | migración 005, 9 pruebas |
+| **06 · Multi-Agent Orchestrator** | Supervisor determinista con bloqueo por fallo de scope | `rag/agents.py`, 9 pruebas |
+| **02 · Adaptive Chunking** | Perfiles por formato, densidad y presupuesto de contexto | `chunking_policy.py`, 8 pruebas |
+| **SDK y SBOM** | Cliente Python loopback y SBOM CycloneDX local | `app/sdk`, `app/security/sbom.py` |
+| **03 · Temporal Graph** | Intervalos de validez, consultas `as_of` e historial de entidad | migración 008, 4 pruebas |
 
 Estados honestos: el respaldo semántico de claims es **léxico** (`lexical_overlap`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global de pruebas es 85 %, no 90 %. Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE.md` y `.factory/TECHNICAL_DEBT.md`.
 

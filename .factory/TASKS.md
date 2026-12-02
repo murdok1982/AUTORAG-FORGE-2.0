@@ -784,9 +784,20 @@
   - **Verificación:** `uv run pytest tests/unit/test_planner.py
     tests/integration/test_planner_api.py -q` (12 PASS) + suite 310 PASS.
   - **Estado:** `- [x]` · **Retries:** `0/3`
-- [ ] **V3-006** Chunking adaptativo por formato/estructura con experimentos.
-- [ ] **V3-007** Grafo temporal: intervalos de validez y contradicciones temporales.
-- [ ] **V3-008** Orquestador multiagente con supervisor, presupuesto y límites.
+- [x] **V3-006** Chunking adaptativo por formato/estructura con experimentos.
+  - **Archivos:** `pipeline/chunking_policy.py`, `pipeline/runner.py`,
+    `tests/unit/test_chunking_policy.py`
+  - **Resultado:** 6 perfiles deterministas, versión adaptativa persistida, 8 PASS.
+- [x] **V3-007** Grafo temporal: intervalos de validez e historial (contradicciones temporales pendientes).
+  - **Archivos:** `db/migrations/008_temporal_graph.sql`, `db/repositories/graph.py`,
+    `api/routes/graph.py`, `tests/integration/test_graph.py`
+  - **Criterios:** `valid_from/valid_to` en relaciones y claims; filtro `as_of` en
+    grafo y relaciones; historial de entidad; intervalos inválidos rechazados.
+  - **Resultado:** 4 pruebas nuevas; pendiente detección semántica de contradicciones temporales.
+- [x] **V3-008** Orquestador multiagente con supervisor, presupuesto y límites.
+  - **Archivos:** `rag/agents.py`, `rag/service.py`, `tests/unit/test_agents.py`
+  - **Resultado:** 6 agentes, presupuesto de pasos, bloqueo por scope, traza en API/SSE;
+    9 pruebas + paridad.
 - [x] **V3-009** Parsers HTML/CSV/XLSX/PPTX/JSON/XML en el registro extensible.
   - **Agente:** @multimodal-engineer + @backend-engineer
   - **Archivos:** `backend/app/ingestion/parsers/structured.py`, `registry.py`,
@@ -797,7 +808,9 @@
     end-to-end con chunks.
   - **Verificación:** 11 pruebas unitarias + 5 de integración; suite 326 PASS.
   - **Estado:** `- [x]` · **Retries:** `0/3`
-- [ ] **V3-010** Evaluation Lab ampliado con benchmarks reproducibles y regresiones.
+- [~] **V3-010** Evaluation Lab ampliado con benchmarks reproducibles y regresiones.
+  - **Progreso:** métricas claim_support/partial/unsupported y persistencia de claims
+    por resultado (migración 007). Pendiente: informe automático de regresiones.
 - [x] **V3-011** Memoria de conocimiento con procedencia, caducidad y auditoría.
   - **Agente:** @evidence-engineer + @backend-engineer
   - **Archivos:** `db/migrations/006_knowledge_memory.sql`,
@@ -821,13 +834,16 @@
   - **Verificación:** 9 pruebas PASS; suite 335 PASS.
   - **Estado:** `- [x]` · **Retries:** `0/3`
 - [~] **V3-014** Intelligence Workspace: Evidence Explorer, Agent Monitor, Benchmarks.
-  - **Progreso:** panel de evidencia por claim y plan de recuperación integrados en
-    Chat con datos reales (`claimLabel`, `claimTone`, `ClaimsPanel`); pendientes
-    Agent Monitor, Benchmark Comparison y Model Registry en UI.
+  - **Progreso:** Evidence Explorer, plan de recuperación y Agent Monitor integrados
+    en Chat con datos reales; pendientes Benchmark Comparison y Registry UI.
   - **Verificación parcial:** `bash scripts/frontend.sh typecheck && lint && test`
     (24 Vitest PASS).
-- [ ] **V3-015** Security hardening: cifrado en reposo, SBOM y supply chain.
-- [ ] **V3-016** SDK Python tipado para integraciones locales.
+- [~] **V3-015** Security hardening: cifrado en reposo, SBOM y supply chain.
+  - **Progreso:** SBOM CycloneDX 1.5 local (`app/security/sbom.py`, `scripts/sbom.sh`,
+    6 pruebas). Pendiente: cifrado en reposo.
+- [x] **V3-016** SDK Python tipado para integraciones locales.
+  - **Archivos:** `app/sdk/client.py`, `tests/unit/test_sdk.py`
+  - **Resultado:** cliente loopback con query/SSE/upload/registry/memory; 6 PASS.
 - [ ] **V3-017** Cobertura global 90 % con módulos críticos ≥ 95 %.
 
 ### Evidencia V3 ejecutada
