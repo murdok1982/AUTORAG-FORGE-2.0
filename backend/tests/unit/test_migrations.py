@@ -17,6 +17,7 @@ def test_migrations_apply_and_are_idempotent(tmp_path: Path) -> None:
         "003_admin_sessions",
         "004_metric_samples",
         "005_artifact_registry",
+        "006_knowledge_memory",
     ]
     assert migrate(db) == []
     tables = {

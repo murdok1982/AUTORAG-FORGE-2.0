@@ -798,7 +798,16 @@
   - **Verificación:** 11 pruebas unitarias + 5 de integración; suite 326 PASS.
   - **Estado:** `- [x]` · **Retries:** `0/3`
 - [ ] **V3-010** Evaluation Lab ampliado con benchmarks reproducibles y regresiones.
-- [ ] **V3-011** Memoria de conocimiento con procedencia, caducidad y auditoría.
+- [x] **V3-011** Memoria de conocimiento con procedencia, caducidad y auditoría.
+  - **Agente:** @evidence-engineer + @backend-engineer
+  - **Archivos:** `db/migrations/006_knowledge_memory.sql`,
+    `db/repositories/memory.py`, `api/routes/memory.py`, `rag/service.py`,
+    `tests/integration/test_memory.py`
+  - **Criterios:** procedencia obligatoria; TTL; búsqueda solo de entradas
+    activas; olvido auditado; la memoria no se inyecta en el prompt ni se
+    presenta como evidencia; cada consulta RAG se registra con sus citas.
+  - **Verificación:** 10 pruebas PASS; suite 345 PASS.
+  - **Estado:** `- [x]` · **Retries:** `0/3`
 - [ ] **V3-012** Resource Intelligence: backpressure medido y benchmarks 250k/500k.
 - [x] **V3-013** Model & Index Registry unificado con rollback.
   - **Agente:** @chief-architect + @backend-engineer

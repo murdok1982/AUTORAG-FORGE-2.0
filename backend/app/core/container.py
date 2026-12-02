@@ -18,6 +18,7 @@ from app.db.repositories.documents import DocumentRepository
 from app.db.repositories.graph import GraphRepository
 from app.db.repositories.indexing import IndexVersionRepository, OutboxRepository
 from app.db.repositories.jobs import JobRepository
+from app.db.repositories.memory import MemoryRepository
 from app.db.repositories.registry import ArtifactRegistryRepository, seed_registry
 from app.db.repositories.sessions import SessionRepository
 from app.db.repositories.settings import AuditRepository, SettingsRepository
@@ -55,6 +56,7 @@ class ServiceContainer:
         self.outbox = OutboxRepository(self.db)
         self.index_versions = IndexVersionRepository(self.db)
         self.artifacts = ArtifactRegistryRepository(self.db)
+        self.memory = MemoryRepository(self.db)
 
         # Servicios de motores (se asignan al construirse, sin ciclos).
         self.assets: Any = None

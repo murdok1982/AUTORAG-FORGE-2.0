@@ -163,6 +163,9 @@ class RagService:
         self.container.chat.save_citations(
             assistant["id"], [citation.to_dict() for citation in selected]
         )
+        self._remember_query(
+            question, conversation_id, str(assistant["id"]), selected, plan
+        )
         latency = round((time.perf_counter() - start) * 1000, 1)
         answer = ChatAnswer(
             answer=answer_text,
@@ -265,6 +268,9 @@ class RagService:
             self.container.chat.save_citations(
                 assistant["id"], [citation.to_dict() for citation in selected]
             )
+            self._remember_query(
+                question, conv_id, str(assistant["id"]), selected, plan
+            )
             yield {"event": "citations", "data": {"items": [c.to_dict() for c in selected]}}
             yield {
                 "event": "done",
@@ -288,6 +294,26 @@ class RagService:
                 "event": "error",
                 "data": {"message": "No se pudo completar la consulta", "code": type(exc).__name__},
             }
+
+    def _remember_query(
+        self,
+        question: str,
+        conversation_id: str | None,
+        message_id: str,
+        citations: list[Any],
+        plan: RetrievalPlan,
+    ) -> None:
+        """Registra la consulta como memoria; nunca como evidencia del LLM."""
+        try:
+            self.container.memory.record_query(
+                question,
+                conversation_id=conversation_id,
+                message_id=message_id,
+                citation_ids=[citation.citation_id for citation in citations],
+                intent=plan.profile.intent,
+            )
+        except Exception as exc:  # pragma: no cover - la memoria no bloquea la respuesta
+            logger.warning("No se pudo registrar memoria de consulta: %s", type(exc).__name__)
 
     def _plan(
         self, question: str, mode: str, scope_filter: ScopeFilter

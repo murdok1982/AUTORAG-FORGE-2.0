@@ -52,7 +52,7 @@ automatizada ejecutada), **VERIFIED** (prueba + inspección independiente),
 | Query Planner adaptativo | **IMPLEMENTED + TESTED (V3)** | `app/rag/planner.py`; 12 pruebas; plan visible en query y SSE |
 | NLI / cross-encoder real | **NOT_IMPLEMENTED** | No hay modelo NLI local; el nivel 3 es léxico y se declara |
 | Multimodal VLM | PARTIALLY_IMPLEMENTED | Ruta VLM opcional existe; no hay corpus VLM verificable en este entorno |
-| Memoria de conocimiento (Engine 10) | **NOT_IMPLEMENTED** | No hay almacén de memoria con procedencia y caducidad |
+| Memoria de conocimiento (Engine 10) | **IMPLEMENTED + TESTED (V3)** | `knowledge_memory` + TTL + auditoría; 10 pruebas; no se usa como evidencia |
 | Model/Index Registry (Engine 12) | **IMPLEMENTED + TESTED (V3)** | `artifact_registry` + activación/rollback; 9 pruebas |
 | Resource Intelligence (Engine 11) | PARTIALLY_IMPLEMENTED | Perfiles y backpressure; benchmarks hasta 100k, no 250k/500k/1M |
 
