@@ -13,6 +13,7 @@ from app.evaluation.metrics import (
     citation_recall,
     context_precision,
     context_relevance,
+    evaluate_claims,
     evaluate_generation,
     evaluate_retrieval,
     faithfulness,
@@ -119,3 +120,24 @@ def test_evaluate_generation_bundle() -> None:
     assert metrics["citation_recall"] == 1.0
     assert metrics["citation_coverage"] == 1.0
     assert 0.0 <= metrics["faithfulness"] <= 1.0
+
+
+def test_evaluate_claims_known_values() -> None:
+    claims = [
+        {"status": "LEVEL3_SUPPORTED"},
+        {"status": "LEVEL3_SUPPORTED"},
+        {"status": "LEVEL3_PARTIAL"},
+        {"status": "INSUFFICIENT_EVIDENCE"},
+    ]
+    metrics = evaluate_claims(claims)
+    assert metrics["claim_support_rate"] == 0.5
+    assert metrics["claim_partial_rate"] == 0.25
+    assert metrics["claim_unsupported_rate"] == 0.25
+
+
+def test_evaluate_claims_empty_is_zero() -> None:
+    assert evaluate_claims([]) == {
+        "claim_support_rate": 0.0,
+        "claim_partial_rate": 0.0,
+        "claim_unsupported_rate": 0.0,
+    }

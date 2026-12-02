@@ -133,6 +133,29 @@ def citation_coverage(answer: str, citations: list[dict[str, Any]]) -> float:
     return covered / len(sentences)
 
 
+def evaluate_claims(claims: list[dict[str, Any]]) -> dict[str, float]:
+    """Métricas deterministas de respaldo por afirmación.
+
+    Se basan en el estado calculado por ``app.rag.claims``: no evalúan con un
+    juez LLM ni convierten el respaldo léxico en probabilidad de verdad.
+    """
+    total = len(claims)
+    if not total:
+        return {
+            "claim_support_rate": 0.0,
+            "claim_partial_rate": 0.0,
+            "claim_unsupported_rate": 0.0,
+        }
+    supported = sum(1 for claim in claims if claim.get("status") == "LEVEL3_SUPPORTED")
+    partial = sum(1 for claim in claims if claim.get("status") == "LEVEL3_PARTIAL")
+    unsupported = total - supported - partial
+    return {
+        "claim_support_rate": round(supported / total, 4),
+        "claim_partial_rate": round(partial / total, 4),
+        "claim_unsupported_rate": round(unsupported / total, 4),
+    }
+
+
 def citation_accuracy(citations: list[dict[str, Any]]) -> float:
     if not citations:
         return 1.0

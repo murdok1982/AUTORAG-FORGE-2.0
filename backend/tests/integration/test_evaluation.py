@@ -37,7 +37,10 @@ def test_benchmark_reproducible_and_comparable(
     assert first_body["metrics"]["queries"] == len(dataset)
     assert first_body["metrics"]["recall_at_k"] == 1.0
     assert "citation_accuracy" in first_body["metrics"]
+    assert "claim_support_rate" in first_body["metrics"]
+    assert "claim_unsupported_rate" in first_body["metrics"]
     assert first_body["results"][0]["citations"]
+    assert first_body["results"][0]["claims"]
 
     second = worker_client.post(
         "/api/v1/evaluation/run",

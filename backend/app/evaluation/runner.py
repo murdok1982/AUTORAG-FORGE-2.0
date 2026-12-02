@@ -9,8 +9,14 @@ from typing import Any
 from app.core.container import ServiceContainer
 from app.core.errors import NotFoundError, ValidationError
 from app.core.utils import new_id, utcnow
-from app.evaluation.metrics import aggregate, evaluate_generation, evaluate_retrieval
+from app.evaluation.metrics import (
+    aggregate,
+    evaluate_claims,
+    evaluate_generation,
+    evaluate_retrieval,
+)
 from app.rag.citations import build_citations, validate_all
+from app.rag.claims import verify_claims
 from app.rag.retrieval import RetrievalService
 
 logger = logging.getLogger(__name__)
@@ -80,6 +86,7 @@ class EvaluationService:
                 )
                 answer: str | None = None
                 citations_payload: list[dict[str, Any]] = []
+                claims_payload: list[dict[str, Any]] = []
                 if generate_answers and result["chunks"]:
                     generation = await self.container.rag.answer.generate(
                         item["query"],
@@ -93,6 +100,10 @@ class EvaluationService:
                         citations, result["chunk_map"], result["docs"]
                     )
                     citations_payload = [citation.to_dict() for citation in valid]
+                    claims = verify_claims(
+                        answer, valid, result["chunk_map"], result["docs"]
+                    )
+                    claims_payload = [claim.to_dict() for claim in claims]
                     generation_metrics = evaluate_generation(
                         item["query"],
                         answer,
@@ -101,14 +112,16 @@ class EvaluationService:
                         item["relevant_chunk_ids"],
                     )
                     metrics.update(generation_metrics)
+                    metrics.update(evaluate_claims(claims_payload))
                     citation_scores.append(generation_metrics["citation_accuracy"])
                 per_query.append(metrics)
                 with self.container.db.transaction() as conn:
                     conn.execute(
                         """
                         INSERT INTO eval_results(id, evaluation_id, query, expected_json,
-                            retrieved_json, metrics_json, answer, citations_json, created_at)
-                        VALUES (?,?,?,?,?,?,?,?,?)
+                            retrieved_json, metrics_json, answer, citations_json,
+                            claims_json, created_at)
+                        VALUES (?,?,?,?,?,?,?,?,?,?)
                         """,
                         (
                             new_id("evr"),
@@ -119,6 +132,7 @@ class EvaluationService:
                             json.dumps(metrics),
                             answer,
                             json.dumps(citations_payload, ensure_ascii=False),
+                            json.dumps(claims_payload, ensure_ascii=False),
                             utcnow(),
                         ),
                     )
@@ -180,6 +194,7 @@ class EvaluationService:
             result["retrieved"] = json.loads(result.pop("retrieved_json") or "[]")
             result["metrics"] = json.loads(result.pop("metrics_json") or "{}")
             result["citations"] = json.loads(result.pop("citations_json") or "[]")
+            result["claims"] = json.loads(result.pop("claims_json") or "[]")
         evaluation["results"] = results
         return evaluation
 
