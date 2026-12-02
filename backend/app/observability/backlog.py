@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 TASK = re.compile(r"^- \[(?P<state>[ ~xB!\-\]])\] \*\*(?P<task>[A-Z0-9\-]+)\*\*")
@@ -61,8 +62,9 @@ def format_report(summary: dict[str, object]) -> str:
     )
 
 
-def main(path: Path | None = None) -> int:
-    target = path or Path(".factory/TASKS.md")
+def main(argv: list[str] | None = None) -> int:
+    args = argv if argv is not None else sys.argv[1:]
+    target = Path(args[0]) if args else Path(".factory/TASKS.md")
     summary = summarize(target.read_text(encoding="utf-8"))
     print(json.dumps({k: v for k, v in summary.items() if k != "tasks"}, ensure_ascii=False))
     return 0

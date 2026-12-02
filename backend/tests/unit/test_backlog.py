@@ -49,3 +49,16 @@ def test_empty_backlog_has_zero_progress() -> None:
     summary = summarize("# vacío")
     assert summary["total"] == 0
     assert summary["progress"] == 0.0
+
+
+def test_main_accepts_path_argument(tmp_path, capsys) -> None:
+    import json
+
+    task_file = tmp_path / "TASKS.md"
+    task_file.write_text("- [x] **T-1** ok\n- [ ] **T-2** pendiente\n", encoding="utf-8")
+    from app.observability.backlog import main
+
+    assert main([str(task_file)]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["total"] == 2
+    assert payload["counts"]["verified"] == 1
