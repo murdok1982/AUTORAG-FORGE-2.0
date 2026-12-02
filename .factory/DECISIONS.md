@@ -100,3 +100,45 @@
 **Contexto:** no hay API comercial ni presupuesto para un juez; inventar puntuaciones violaría el principio de evidencia.
 **Decisión:** implementar fórmulas deterministas (context, groundedness, faithfulness, citas) documentadas como heurísticas; no presentar un LLM como juez.
 **Consecuencia:** comparaciones reproducibles y baratas; requieren validación humana para conclusiones semánticas.
+
+---
+
+## ADR-V3-001 — Verificación de afirmaciones léxica, no NLI simulada
+
+- **Contexto:** no hay modelo NLI local garantizado.
+- **Decisión:** implementar tres niveles (fuente, integridad SHA-256, respaldo
+  léxico) y etiquetar el nivel 3 como `lexical_overlap`.
+- **Consecuencia:** una afirmación sin respaldo queda `INSUFFICIENT_EVIDENCE`;
+  no se presenta una heurística como probabilidad de verdad.
+
+## ADR-V3-002 — Planner heurístico sin cambios de pesos no medidos
+
+- **Contexto:** el prompt pide recuperación adaptativa.
+- **Decisión:** seleccionar etapas (rerank, vecinos, grafo, candidatos) por
+  intención/complejidad, manteniendo los pesos configurados.
+- **Consecuencia:** decisiones auditables y reproducibles; las mejoras de pesos
+  requieren experimento en Evaluation Lab.
+
+## ADR-V3-003 — Registro de artefactos inmutable
+
+- **Contexto:** modelos, parsers e índices cambian y deben poder auditarse.
+- **Decisión:** identidad `(kind, name, version)` con checksum; colisión de
+  configuración devuelve 409; activación/rollback por historial.
+- **Consecuencia:** cambiar configuración exige versión nueva; activar
+  embeddings de otra dimensión marca `requires_reindex` pero no reindexa solo.
+
+## ADR-V3-004 — La memoria no es evidencia
+
+- **Contexto:** el prompt pide memoria persistente.
+- **Decisión:** memoria con `provenance.source` obligatorio, TTL y auditoría;
+  nunca se inyecta en el prompt ni se trata como verdad documental.
+- **Consecuencia:** el histórico de consultas y feedback es consultable, pero la
+  evidencia original siempre prevalece.
+
+## ADR-V3-005 — Supervisor multiagente determinista
+
+- **Contexto:** se pide orquestación multiagente sin bucles infinitos.
+- **Decisión:** seis agentes sin ciclos, presupuesto de pasos y control de
+  calidad que solo agrega resultados; seguridad bloquea la entrega.
+- **Consecuencia:** la traza es explicable y testeable; el routing de modelos
+  por rol queda como evolución futura.
