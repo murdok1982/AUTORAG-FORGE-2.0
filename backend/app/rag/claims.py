@@ -240,11 +240,22 @@ def split_claims(answer: str) -> list[tuple[str, list[str]]]:
             continue
         line = re.sub(r"^#{1,6}\s*", "", line)
         line = re.sub(r"^[-*•]\s+", "", line)
+        # Une la cita al enunciado que respalda: "frase. [CIT-001]" no debe
+        # separarse en dos fragmentos donde el marcador quede huérfano.
+        line = re.sub(
+            r"([.!?])\s+(\[?CIT-\d{1,6}\]?)",
+            r"\1\2",
+            line,
+            flags=re.IGNORECASE,
+        )
         for sentence in SENTENCE_SPLIT.split(line):
             sentence = sentence.strip()
             if len(sentence) < 25:
                 continue
             markers = extract_markers(sentence)
+            if not markers and sentence.rstrip().endswith(":"):
+                # Encabezado o frase introductoria sin proposición verificable.
+                continue
             text = re.sub(r"\[?CIT-\d{1,6}\]?", "", sentence, flags=re.IGNORECASE)
             text = re.sub(r"\[cita no verificada\]", "", text, flags=re.IGNORECASE)
             text = re.sub(r"\s{2,}", " ", text).strip(" -–—:;,")

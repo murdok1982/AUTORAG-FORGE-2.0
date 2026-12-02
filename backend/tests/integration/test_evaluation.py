@@ -39,6 +39,8 @@ def test_benchmark_reproducible_and_comparable(
     assert "citation_accuracy" in first_body["metrics"]
     assert "claim_support_rate" in first_body["metrics"]
     assert "claim_unsupported_rate" in first_body["metrics"]
+    assert first_body["metrics"]["claim_support_rate"] > 0
+    assert first_body["results"][0]["claims"][0]["status"] == "LEVEL3_SUPPORTED"
     assert first_body["results"][0]["citations"]
     assert first_body["results"][0]["claims"]
 

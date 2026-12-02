@@ -152,3 +152,18 @@ def test_claim_summary_counts_statuses() -> None:
     assert summary["unsupported"] == 1
     assert 0.0 < summary["coverage"] < 1.0
     assert summary["method"] == "lexical_overlap"
+
+
+def test_extractive_trailing_marker_stays_with_claim() -> None:
+    answer = (
+        "Según la evidencia recuperada en la biblioteca:\n\n"
+        "- La recuperación híbrida combina búsqueda léxica BM25 con vectores. [CIT-001]"
+    )
+    claims = split_claims(answer)
+    assert len(claims) == 1
+    text, markers = claims[0]
+    assert markers == ["CIT-001"]
+    assert text.endswith("vectores.")
+    verified = verify_claims(answer, [citation()], {"chk_1": CHUNK}, DOCS)
+    assert verified[0].status == "LEVEL3_SUPPORTED"
+    assert verified[0].claim_type == "FACT"
