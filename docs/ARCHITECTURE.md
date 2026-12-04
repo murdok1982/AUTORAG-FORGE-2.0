@@ -63,7 +63,9 @@ backend/app/
 - Una conexión por operación (segura entre hilos del threadpool).
 - Migraciones SQL versionadas con checksum (`schema_migrations`).
 - FTS5 con triggers `AFTER INSERT/DELETE/UPDATE` sobre `chunks`.
-- Tablas principales: `documents`, `chunks`, `chapters`, `jobs`, `job_stages`, `outbox`, `entities`, `relations`, `claims`, `insights`, `communities`, `conversations`, `messages`, `citations`, `evaluations`, `audit_log`, `settings`, `index_versions`.
+- Tablas principales: `documents`, `chunks`, `chapters`, `chunk_history`, `chapter_history`, `jobs`, `job_stages`, `outbox`, `entities`, `relations`, `claims`, `insights`, `communities`, `conversations`, `messages`, `citations`, `evaluations`, `audit_log`, `settings`, `index_versions`.
+- `documents.chunk_generation` identifica la generación activa; `chunk_history`
+  conserva las anteriores para rollback y poda.
 - Esquema completo en [`.factory/DATA_MODEL.md`](../.factory/DATA_MODEL.md).
 
 ### Qdrant local
@@ -71,7 +73,8 @@ backend/app/
 - `QdrantClient(path="storage/qdrant_db")`.
 - Colección por versión de embeddings: `chunks_<modelo>_<dim>`.
 - Puntos deterministas: UUIDv5 derivado de `chunk_id`; el payload conserva el `chunk_id` original.
-- Upserts y borrados se registran primero en `outbox` (SQLite) y se aplican de forma idempotente.
+- Upserts y borrados se registran primero en `outbox` (SQLite) y se aplican de forma idempotente. Cada operación lleva clave de idempotencia, `doc_id`, generación, lease, `next_retry_at` y `max_attempts`; los fallos persistentes pasan a DLQ.
+- La escritura de una nueva generación de chunks es transaccional: se archiva la anterior en `chunk_history`, se sustituye y solo entonces se activa; una interrupción conserva la generación previa.
 
 ### Assets y biblioteca
 
@@ -85,8 +88,8 @@ backend/app/
 | --- | --- | --- | --- |
 | 1 | VALIDATE | doc → PROCESSING | hash del archivo verificado |
 | 2 | PARSE | `storage/tmp/parsed/<doc>.json`, assets, metadatos | parser versionado |
-| 3 | CHUNK | chunks + chapters + FTS | `chunk_id` determinista |
-| 4 | INDEX | outbox → Qdrant, `embedding_version` | upsert por UUID determinista |
+| 3 | CHUNK | chunks + chapters + FTS, generación atómica | `chunk_id` determinista; generación versionada |
+| 4 | INDEX | outbox → Qdrant, `embedding_version` y digest | upsert por UUID determinista; lote validado |
 | 5 | CROSSLINK | `crosslinks` | UNIQUE(chunk_a, chunk_b) canónico |
 | 6 | GRAPH | entidades, relaciones, claims | borrado previo por documento |
 | 7 | SUMMARIZE | summaries, glosario, topics | reemplazo por doc/kind |
@@ -128,7 +131,7 @@ Cada etapa registra estado, intento, tiempos, versión y checkpoint en `job_stag
 3. **RRF** (`k=60`) determinista con desempate por `chunk_id`.
 4. **Rerank** opcional (heurístico de cobertura o listwise con Ollama si hay modelo).
 5. **GraphRAG**: entidades de la pregunta → subgrafo 1–2 saltos → chunks con menciones.
-6. **Citas**: excerpt literal del chunk, páginas y documento; revalidación por subcadena/ID.
+6. **Citas**: excerpt literal del chunk, páginas, sección, documento, versión y SHA-256; revalidación canónica con motivo de rechazo (`CitationVerificationResult`).
 7. **Generación**: Ollama con prompt endurecido; si no hay, síntesis extractiva con marcadores `[CIT-XXX]`.
 8. **Persistencia**: mensajes + citas + métricas de retrieval.
 
