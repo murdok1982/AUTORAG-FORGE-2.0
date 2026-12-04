@@ -6,7 +6,7 @@ import contextlib
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     job_lease_seconds: int = 120
     job_retry_limit: int = 5
     worker_poll_seconds: float = 1.0
+    outbox_lease_seconds: int = 120
+    outbox_max_attempts: int = 5
+    outbox_backoff_base_seconds: float = 2.0
+    outbox_backoff_max_seconds: float = 300.0
 
     # --- Ollama ---
     ollama_base_url: str = "http://127.0.0.1:11434"
@@ -107,9 +111,18 @@ class Settings(BaseSettings):
             raise ValueError("AUTORAG_PORT debe estar entre 1 y 65535")
         return value
 
-    @field_validator("max_file_size_mb", "embedding_dim", "rag_top_k", "rag_candidates")
+    @field_validator(
+        "max_file_size_mb",
+        "embedding_dim",
+        "rag_top_k",
+        "rag_candidates",
+        "outbox_lease_seconds",
+        "outbox_max_attempts",
+        "outbox_backoff_base_seconds",
+        "outbox_backoff_max_seconds",
+    )
     @classmethod
-    def _positive(cls, value: int) -> int:
+    def _positive(cls, value: Any) -> Any:
         if value <= 0:
             raise ValueError("El valor debe ser positivo")
         return value
