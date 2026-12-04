@@ -181,7 +181,7 @@ que ya funcionaba: citas, claims, reindexación, outbox, embeddings y sandbox.
 
 ### Verificación ejecutada
 ```text
-backend: 458 passed (baseline 408 + 50 nuevas)
+backend: 459 passed (baseline 408 + 51 nuevas)
 frontend: typecheck OK · eslint OK · 31 Vitest PASS · build OK
 ruff/mypy: limpios
 pip-audit: 0 vulnerabilidades

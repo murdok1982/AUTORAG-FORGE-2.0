@@ -262,7 +262,7 @@ AUTORAG-FORGE-2.0/
 │   │   ├── evaluation/        # métricas y benchmarks
 │   │   ├── backup/            # snapshots y restore aislado
 │   │   └── resources/         # perfiles ECO/BALANCED/PERFORMANCE/MANUAL
-│   ├── tests/                 # 458 pruebas: unit, integration, security, e2e, perf
+│   ├── tests/                 # 459 pruebas: unit, integration, security, e2e, perf
 │   └── pyproject.toml
 ├── frontend/                  # React 18 + TypeScript + Vite + Tailwind + Cytoscape
 │   ├── src/features/          # dashboard, ingestion, chat, library, graph, …
@@ -280,8 +280,8 @@ AUTORAG-FORGE-2.0/
 
 | Comprobación | Comando | Resultado |
 | --- | --- | --- |
-| Backend (458 tests) | `cd backend && uv run pytest -q` | **458 passed** |
-| Cobertura | `uv run pytest --cov=app` | medida en `.factory/BASELINE_AUDIT.md` (< 90 %) |
+| Backend (459 tests) | `cd backend && uv run pytest -q` | **459 passed** |
+| Cobertura | `uv run pytest --cov=app` | **87 %** (8 533 statements; objetivo 90 % no alcanzado) |
 | Lint backend | `uv run ruff check app tests` | 0 errores |
 | Tipos backend | `uv run mypy app` | 0 errores (104 módulos) |
 | Frontend tipos/lint | `bash scripts/frontend.sh typecheck && … lint` | 0 errores |

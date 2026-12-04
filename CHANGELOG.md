@@ -48,7 +48,7 @@ release.
 
 | Comprobación | Resultado |
 |---|---|
-| Backend | 458 passed |
+| Backend | 459 passed |
 | Frontend | 31 Vitest passed; typecheck, lint y build OK |
 | Lint/tipos backend | `ruff` y `mypy` limpios |
 | `pip-audit` | 0 vulnerabilidades |
