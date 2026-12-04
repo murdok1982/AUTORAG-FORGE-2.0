@@ -24,6 +24,7 @@ UPDATABLE = {
     "cover_path",
     "parser_version",
     "chunking_version",
+    "chunk_generation",
     "embedding_version",
     "metadata_json",
     "error",
