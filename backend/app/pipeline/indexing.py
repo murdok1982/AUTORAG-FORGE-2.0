@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 
 from app.contracts import ChunkData
@@ -32,12 +33,17 @@ class IndexingService:
             return {"vectors": 0, "pending": 0, "reason": "sin_chunks"}
         collection = self.container.collection
         version = self.embeddings.version
+        generation = int(doc.get("chunk_generation") or 1)
         if replace:
             self.outbox.enqueue(
                 "delete_doc",
                 collection,
                 None,
                 {"doc_id": doc["id"]},
+                doc_id=str(doc["id"]),
+                generation=generation,
+                idempotency_key=f"delete_doc:{collection}:{doc['id']}:{generation}",
+                max_attempts=self.container.settings.outbox_max_attempts,
             )
         texts = [chunk.content for chunk in chunks]
         vectors: list[list[float]] = []
@@ -70,6 +76,10 @@ class IndexingService:
                             "version": version,
                         },
                     },
+                    doc_id=str(doc["id"]),
+                    generation=generation,
+                    idempotency_key=f"upsert:{collection}:{chunk.id}:{generation}",
+                    max_attempts=self.container.settings.outbox_max_attempts,
                 )
                 enqueued += 1
         flushed = await self.flush()
@@ -82,25 +92,43 @@ class IndexingService:
         }
 
     async def flush(self, limit: int = 500) -> dict[str, int]:
+        stats = self.outbox.stats()
         if not self.vector.available:
-            stats = self.outbox.stats()
-            return {"processed": 0, "failed": 0, "pending": stats.get("pending_total", 0)}
+            return {
+                "processed": 0,
+                "failed": 0,
+                "pending": stats.get("pending_total", 0),
+                "dead": stats.get("dead_letters", 0),
+            }
+        settings = self.container.settings
+        owner = f"indexer-{os.getpid()}"
         processed = 0
         failed = 0
-        for item in self.outbox.pending(limit):
+        for item in self.outbox.claim(
+            owner=owner,
+            lease_seconds=settings.outbox_lease_seconds,
+            limit=limit,
+        ):
             try:
                 self._apply(item)
             except Exception as exc:
-                self.outbox.mark_failed(item["id"], f"{type(exc).__name__}: {exc}")
+                self.outbox.mark_failed(
+                    item["id"],
+                    f"{type(exc).__name__}: {exc}",
+                    owner=owner,
+                    base_seconds=settings.outbox_backoff_base_seconds,
+                    max_seconds=settings.outbox_backoff_max_seconds,
+                )
                 failed += 1
                 continue
-            self.outbox.mark_done(item["id"])
+            self.outbox.mark_done(item["id"], owner=owner)
             processed += 1
         stats = self.outbox.stats()
         return {
             "processed": processed,
             "failed": failed,
             "pending": stats.get("pending_total", 0),
+            "dead": stats.get("dead_letters", 0),
         }
 
     def _apply(self, item: dict[str, Any]) -> None:
@@ -123,7 +151,15 @@ class IndexingService:
             raise ValueError(f"Operación de outbox desconocida: {item['op']}")
 
     async def delete_document(self, doc_id: str) -> None:
-        self.outbox.enqueue("delete_doc", self.container.collection, None, {"doc_id": doc_id})
+        self.outbox.enqueue(
+            "delete_doc",
+            self.container.collection,
+            None,
+            {"doc_id": doc_id},
+            doc_id=doc_id,
+            idempotency_key=f"delete_doc:{self.container.collection}:{doc_id}",
+            max_attempts=self.container.settings.outbox_max_attempts,
+        )
         await self.flush()
 
     def rebuild_fts(self) -> int:
