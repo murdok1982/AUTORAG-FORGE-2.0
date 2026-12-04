@@ -77,7 +77,7 @@ bash scripts/frontend.sh e2e
 ### Resultado de la última ejecución
 - Backend: **269 passed**, 0 failed, 1 warning (Starlette/httpx deprecation).
 - Cobertura global: **84%** (módulos críticos 82–98%).
-- Frontend: **16 passed** (5 archivos), typecheck/lint/build OK, Playwright 1/1.
+- Frontend: **31 passed** (9 archivos), typecheck/lint/build OK, Playwright 1/1.
 - `pip-audit`: 0 vulnerabilidades.
 - `npm audit`: 4 LOW (KaTeX; sin ruta de explotación conocida en este uso).
 

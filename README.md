@@ -262,7 +262,7 @@ AUTORAG-FORGE-2.0/
 │   │   ├── evaluation/        # métricas y benchmarks
 │   │   ├── backup/            # snapshots y restore aislado
 │   │   └── resources/         # perfiles ECO/BALANCED/PERFORMANCE/MANUAL
-│   ├── tests/                 # 408 pruebas: unit, integration, security, e2e, perf
+│   ├── tests/                 # 458 pruebas: unit, integration, security, e2e, perf
 │   └── pyproject.toml
 ├── frontend/                  # React 18 + TypeScript + Vite + Tailwind + Cytoscape
 │   ├── src/features/          # dashboard, ingestion, chat, library, graph, …

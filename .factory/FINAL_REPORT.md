@@ -1,5 +1,11 @@
 # FINAL REPORT — AUTORAG-FORGE 2.0
 
+> **Nota de vigencia (2026-12-04):** este informe documenta el cierre V3/Hardening
+> previo. Las cifras y el veredicto actualizados están en
+> `.factory/BASELINE_AUDIT.md`, `.factory/RELEASE_READINESS.md` y
+> `.factory/ITERATION_LOG.md` (iteración V4). No usar este documento aislado
+> como evidencia del estado actual.
+
 **Fecha:** 2026-11-27
 **Rama de trabajo:** `hardening/security-p0-p1`
 **Alcance de esta iteración:** hardening P0/P1 (SPEC-001..SPEC-009), verificación integral y documentación.
