@@ -90,3 +90,19 @@ Definition of Done de 3.0 en cuatro áreas P0/P1:
 4. Validación de embeddings incompleta.
 
 Estas cuatro áreas son la primera iteración de corrección.
+
+## 6. Estado tras la iteración V4 (2026-12-04)
+
+| Brecha original | Estado actual | Evidencia |
+|---|---|---|
+| Citas sin contrato ni hash obligatorio | **Corregido** | `CitationVerificationResult`, `verify_citation`, migración 009, 23 pruebas |
+| Claims sin estados canónicos ni segunda evaluación | **Corregido parcialmente** | `support_status`, contradicción, bigramas, umbrales; sin NLI |
+| Reindexación destructiva | **Corregido** | `replace_document` transaccional, `chunk_history`, rollback |
+| Outbox sin leases/backoff/DLQ | **Corregido** | migración 010, `claim`, backoff con jitter, `dead` |
+| Embeddings sin validación completa | **Corregido** | `vector/validation.py`, lote atómico, digest |
+| Sandbox desactivable en silencio | **Corregido** | `AUTORAG_ALLOW_UNSAFE_PARSER` |
+| Dependencia `cross-spawn` crítica | **Corregido** | `npm audit`: 0 critical / 0 high |
+
+Permanece abierto y declarado: cobertura < 90 %, IDs AC duplicados,
+referencias históricas de `TASKS.md`, benchmarks > 100k, NLI real, audio/vídeo
+y contradicciones temporales semánticas.
