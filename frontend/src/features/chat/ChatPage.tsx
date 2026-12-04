@@ -24,6 +24,7 @@ import type {
   AgentTrace,
   ChatResponse,
   Citation,
+  CitationVerification,
   Claim,
   ClaimSummary,
   Conversation,
@@ -70,6 +71,7 @@ interface UiMessage {
   invalid?: string[];
   claims?: Claim[];
   claimSummary?: ClaimSummary;
+  verification?: CitationVerification[];
   agents?: AgentTrace;
   streaming?: boolean;
 }
@@ -91,6 +93,9 @@ function messageFromServer(message: Message): UiMessage {
       message.meta.agents && typeof message.meta.agents === "object"
         ? (message.meta.agents as AgentTrace)
         : undefined,
+    verification: Array.isArray(message.meta.citation_verification)
+      ? (message.meta.citation_verification as CitationVerification[])
+      : undefined,
   };
 }
 
@@ -254,6 +259,9 @@ export default function ChatPage() {
                       invalid: (data.invalid_citations as string[] | undefined) ?? [],
                       claims: (data.claims as Claim[] | undefined) ?? [],
                       claimSummary: data.claim_summary as ClaimSummary | undefined,
+                      verification: Array.isArray(data.citation_verification)
+                        ? (data.citation_verification as CitationVerification[])
+                        : [],
                       agents: data.agents as AgentTrace | undefined,
                       streaming: false,
                     }
@@ -733,8 +741,8 @@ export default function ChatPage() {
                 {lastAssistant.claims.slice(0, 4).map((claim) => (
                   <div key={claim.claim_id} className="rounded-md border border-line px-2 py-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <Badge tone={claimTone(claim.status)}>
-                        {claimLabel(claim.status)}
+                      <Badge tone={claimTone(claim.support_status ?? claim.status)}>
+                        {claimLabel(claim.support_status ?? claim.status)}
                       </Badge>
                       <span className="font-mono text-[9px] text-[var(--text-dim)]">
                         {claim.claim_type}
@@ -749,6 +757,36 @@ export default function ChatPage() {
               <p className="mt-1.5 text-[9px] leading-relaxed text-[var(--text-dim)]">
                 Respaldo léxico sobre la evidencia citada; no es probabilidad de verdad.
               </p>
+            </div>
+          )}
+          {lastAssistant?.verification?.some((item) => !item.valid) && (
+            <div className="border-t border-line px-3 py-2.5">
+              <p className="flex items-center gap-1 text-[9px] uppercase tracking-[0.14em] text-muted">
+                <ShieldCheck size={10} /> Citas rechazadas
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {lastAssistant.verification
+                  .filter((item) => !item.valid)
+                  .slice(0, 3)
+                  .map((item) => (
+                    <li
+                      key={item.citation_id}
+                      className="rounded-md border border-line px-2 py-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9px] text-ink">
+                          {item.citation_id}
+                        </span>
+                        <span className="font-mono text-[9px] text-[var(--danger)]">
+                          {item.rejection_code ?? "INVALID"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[9px] leading-relaxed text-muted">
+                        {item.rejection_reason ?? "La cita no superó la verificación."}
+                      </p>
+                    </li>
+                  ))}
+              </ul>
             </div>
           )}
           {retrieval && (
