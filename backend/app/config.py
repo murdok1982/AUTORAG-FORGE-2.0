@@ -87,6 +87,8 @@ class Settings(BaseSettings):
     rag_parent_child: bool = True
     crosslink_threshold: float = 0.78
     entity_merge_threshold: float = 0.92
+    claim_support_threshold: float = 0.60
+    claim_partial_threshold: float = 0.35
 
     # --- Recursos / logs ---
     resource_profile: Literal["ECO", "BALANCED", "PERFORMANCE", "MANUAL"] = "BALANCED"
@@ -117,6 +119,21 @@ class Settings(BaseSettings):
         if not 0.0 <= value <= 10.0:
             raise ValueError("Los pesos de fusión deben estar entre 0 y 10")
         return value
+
+    @field_validator("claim_support_threshold", "claim_partial_threshold")
+    @classmethod
+    def _claim_threshold(cls, value: float) -> float:
+        if not 0.0 <= value <= 1.0:
+            raise ValueError("Los umbrales de respaldo deben estar entre 0 y 1")
+        return value
+
+    @model_validator(mode="after")
+    def _ordered_claim_thresholds(self) -> Settings:
+        if self.claim_partial_threshold >= self.claim_support_threshold:
+            raise ValueError(
+                "claim_partial_threshold debe ser menor que claim_support_threshold"
+            )
+        return self
 
     @field_validator("max_decompression_ratio")
     @classmethod
