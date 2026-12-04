@@ -177,7 +177,8 @@ class PipelineRunner:
             )
         else:
             logger.warning(
-                "Parser en proceso principal (sandbox desactivado) para %s", doc["id"]
+                "Parser en proceso principal: modo inseguro autorizado para %s",
+                doc["id"],
             )
             parsed = await self._run_blocking(
                 parser.parse, path, original_name=original_name

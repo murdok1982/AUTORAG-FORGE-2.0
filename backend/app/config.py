@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     embedding_dim: int = 512
     max_pdf_pages: int = 5000
     parser_sandbox_enabled: bool = True
+    allow_unsafe_parser: bool = Field(False, alias="AUTORAG_ALLOW_UNSAFE_PARSER")
     parser_timeout_seconds: float = 300.0
     parser_memory_limit_mb: int = 3072
     parser_cpu_limit_seconds: int = 600
@@ -166,6 +167,11 @@ class Settings(BaseSettings):
         if not self.is_loopback and not self.allow_public_bind:
             raise ValueError(
                 "Exponer la API fuera de loopback requiere AUTORAG_ALLOW_PUBLIC_BIND=true"
+            )
+        if not self.parser_sandbox_enabled and not self.allow_unsafe_parser:
+            raise ValueError(
+                "Desactivar el sandbox de parsers requiere "
+                "AUTORAG_ALLOW_UNSAFE_PARSER=true de forma explícita"
             )
         return self
 
