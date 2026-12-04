@@ -6,7 +6,14 @@ import re
 from typing import Any
 
 from app.core.errors import NotFoundError
+from app.core.utils import utcnow
 from app.db.connection import Database
+
+CHUNK_COLUMNS = (
+    "id, doc_id, version, chapter_id, section, page_start, page_end, chunk_type, "
+    "char_start, char_end, token_count, content_hash, parser_version, "
+    "chunking_version, ordinal, content"
+)
 
 _FTS_TOKEN = re.compile(r"[\w]+", re.UNICODE)
 
@@ -47,6 +54,166 @@ class ChunkRepository:
         with self.db.transaction() as conn:
             cursor = conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))
             return cursor.rowcount
+
+    def replace_document(
+        self,
+        doc_id: str,
+        chunks: list[dict[str, Any]],
+        chapters: list[dict[str, Any]],
+        generation: int,
+    ) -> int:
+        """Sustituye la generación activa en una sola transacción.
+
+        La generación anterior se archiva en ``chunk_history`` antes del swap.
+        Si el proceso se interrumpe, la transacción revierte y la generación
+        activa permanece consultable.
+        """
+        if not chunks:
+            raise ValueError("No se puede activar una generación sin chunks")
+        now = utcnow()
+        with self.db.transaction() as conn:
+            current = conn.execute(
+                "SELECT chunk_generation FROM documents WHERE id=?", (doc_id,)
+            ).fetchone()
+            if current is None:
+                raise NotFoundError("Documento no encontrado")
+            current_generation = int(current[0] or 1)
+            conn.execute(
+                f"""
+                INSERT OR REPLACE INTO chunk_history({CHUNK_COLUMNS}, generation, archived_at)
+                SELECT {CHUNK_COLUMNS}, version, ? FROM chunks WHERE doc_id=?
+                """,
+                (now, doc_id),
+            )
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO chapter_history(
+                    id, doc_id, idx, title, page_start, page_end, generation, archived_at
+                )
+                SELECT id, doc_id, idx, title, page_start, page_end, ?, ?
+                FROM chapters WHERE doc_id=?
+                """,
+                (current_generation, now, doc_id),
+            )
+            conn.execute("DELETE FROM chunks WHERE doc_id=?", (doc_id,))
+            conn.execute("DELETE FROM chapters WHERE doc_id=?", (doc_id,))
+            if chapters:
+                conn.executemany(
+                    """
+                    INSERT INTO chapters(id, doc_id, idx, title, page_start, page_end)
+                    VALUES (:id,:doc_id,:idx,:title,:page_start,:page_end)
+                    """,
+                    chapters,
+                )
+            conn.executemany(
+                f"INSERT INTO chunks({CHUNK_COLUMNS}) VALUES "
+                "(:id,:doc_id,:version,:chapter_id,:section,:page_start,:page_end,"
+                ":chunk_type,:char_start,:char_end,:token_count,:content_hash,"
+                ":parser_version,:chunking_version,:ordinal,:content)",
+                chunks,
+            )
+            conn.execute(
+                "UPDATE documents SET chunk_generation=?, updated_at=? WHERE id=?",
+                (generation, now, doc_id),
+            )
+        return len(chunks)
+
+    def rollback_generation(self, doc_id: str, generation: int) -> int:
+        """Reactiva una generación archivada conservando la actual en historial."""
+        now = utcnow()
+        with self.db.transaction() as conn:
+            current = conn.execute(
+                "SELECT chunk_generation FROM documents WHERE id=?", (doc_id,)
+            ).fetchone()
+            if current is None:
+                raise NotFoundError("Documento no encontrado")
+            current_generation = int(current[0] or 1)
+            rows = conn.execute(
+                f"""
+                SELECT {CHUNK_COLUMNS} FROM chunk_history
+                WHERE doc_id=? AND generation=? ORDER BY ordinal
+                """,
+                (doc_id, generation),
+            ).fetchall()
+            if not rows:
+                raise NotFoundError("Generación de chunks no encontrada")
+            conn.execute(
+                f"""
+                INSERT OR REPLACE INTO chunk_history({CHUNK_COLUMNS}, generation, archived_at)
+                SELECT {CHUNK_COLUMNS}, version, ? FROM chunks WHERE doc_id=?
+                """,
+                (now, doc_id),
+            )
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO chapter_history(
+                    id, doc_id, idx, title, page_start, page_end, generation, archived_at
+                )
+                SELECT id, doc_id, idx, title, page_start, page_end, ?, ?
+                FROM chapters WHERE doc_id=?
+                """,
+                (current_generation, now, doc_id),
+            )
+            conn.execute("DELETE FROM chunks WHERE doc_id=?", (doc_id,))
+            conn.execute("DELETE FROM chapters WHERE doc_id=?", (doc_id,))
+            conn.executemany(
+                f"INSERT INTO chunks({CHUNK_COLUMNS}) VALUES "
+                "(:id,:doc_id,:version,:chapter_id,:section,:page_start,:page_end,"
+                ":chunk_type,:char_start,:char_end,:token_count,:content_hash,"
+                ":parser_version,:chunking_version,:ordinal,:content)",
+                [dict(row) for row in rows],
+            )
+            chapter_rows = conn.execute(
+                """
+                SELECT id, doc_id, idx, title, page_start, page_end
+                FROM chapter_history WHERE doc_id=? AND generation=?
+                ORDER BY idx
+                """,
+                (doc_id, generation),
+            ).fetchall()
+            if chapter_rows:
+                conn.executemany(
+                    """
+                    INSERT INTO chapters(id, doc_id, idx, title, page_start, page_end)
+                    VALUES (:id,:doc_id,:idx,:title,:page_start,:page_end)
+                    """,
+                    [dict(row) for row in chapter_rows],
+                )
+            conn.execute(
+                "UPDATE documents SET chunk_generation=?, updated_at=? WHERE id=?",
+                (generation, now, doc_id),
+            )
+        return len(rows)
+
+    def prune_history(self, doc_id: str, keep_generations: int = 2) -> dict[str, int]:
+        keep = max(1, keep_generations)
+        with self.db.transaction() as conn:
+            chunk_cursor = conn.execute(
+                """
+                DELETE FROM chunk_history WHERE doc_id=? AND generation NOT IN (
+                    SELECT generation FROM (
+                        SELECT DISTINCT generation FROM chunk_history
+                        WHERE doc_id=? ORDER BY generation DESC LIMIT ?
+                    )
+                )
+                """,
+                (doc_id, doc_id, keep),
+            )
+            chapter_cursor = conn.execute(
+                """
+                DELETE FROM chapter_history WHERE doc_id=? AND generation NOT IN (
+                    SELECT generation FROM (
+                        SELECT DISTINCT generation FROM chapter_history
+                        WHERE doc_id=? ORDER BY generation DESC LIMIT ?
+                    )
+                )
+                """,
+                (doc_id, doc_id, keep),
+            )
+        return {
+            "chunks_pruned": chunk_cursor.rowcount,
+            "chapters_pruned": chapter_cursor.rowcount,
+        }
 
     def delete(self, chunk_id: str) -> None:
         with self.db.transaction() as conn:
