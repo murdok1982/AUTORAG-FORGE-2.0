@@ -30,6 +30,29 @@
 | TD-22 | `app/backup/cli.py` cobertura 0 % | coverage | CLI operativa sin tests | P2 | 14 |
 | TD-23 | `app/ingestion/parser_worker.py` cobertura 0 % | coverage | Se prueba indirectamente vía sandbox | P2 | 14 |
 | TD-24 | `app/pipeline/watcher.py` cobertura 26 % | coverage | Watcher no probado en profundidad | P2 | 14 |
+| TD-25 | Cita sin hash podía validarse; sin contrato de rechazo ni scope | `citations.py` previo | Integridad de evidencia | P0 | **Pagada (V4-001)** |
+| TD-26 | Reindexación destructiva de chunks | `runner.py` previo | Pérdida temporal de generación | P0 | **Pagada (V4-004)** |
+| TD-27 | Outbox sin leases, backoff ni DLQ | `indexing.py` previo | Reintentos sin control | P0 | **Pagada (V4-005)** |
+| TD-28 | Sandbox desactivable sin confirmación | `config.py` previo | Parsing inseguro silencioso | P0 | **Pagada (V4-007)** |
+| TD-29 | Validación de embeddings incompleta | `embeddings.py` previo | Vectores corruptos/parciales | P1 | **Pagada (V4-006)** |
+| TD-30 | Claims sin estados canónicos ni segunda evaluación | `claims.py` previo | Respaldo semántico opaco | P1 | **Pagada parcialmente (V4-002)** |
+| TD-31 | IDs `AC-39..AC-43` duplicados en SPEC | `SPEC.md` | Trazabilidad ambigua | P1 | Planificada (V4-009) |
+| TD-32 | `TASKS.md` con estados contradictorios y referencias inexistentes | 82 `[x]` vs `Estado: [ ]`; 13 archivos ausentes | Gobernanza SDD | P1 | Planificada (V4-009) |
+| TD-33 | Cobertura global 85 % (< 90 %) | coverage 2026-12-04 | Riesgo de regresión | P1 | V4-010 |
+| TD-34 | Benchmarks > 100k chunks no medidos | `docs/BENCHMARKS.md` | Escalabilidad no demostrada | P2 | V4-011 |
+| TD-35 | Sin NLI/cross-encoder local real | `claims.py`, `rerank.py` | Respaldo semántico aproximado | P2 | Declarado |
+| TD-36 | Sin ingesta de audio/vídeo | `ingestion/parsers/*` | Multimodal incompleto | P2 | Declarado |
+
+## Deudas pagadas en la iteración V4
+
+| ID | Evidencia de pago |
+|---|---|
+| TD-25 | `verify_citation`, `CitationVerificationResult`, migración 009 y 23 pruebas |
+| TD-26 | `replace_document` transaccional, `chunk_history`, rollback y 4 pruebas |
+| TD-27 | `claim` con leases, backoff con jitter, DLQ y 6 pruebas |
+| TD-28 | `AUTORAG_ALLOW_UNSAFE_PARSER` + prueba de configuración |
+| TD-29 | `vector/validation.py`, validación por lote y 10 pruebas |
+| TD-30 | `support_status`, contradicción, segunda evaluación y 5 pruebas |
 
 ## Reglas de pago
 
