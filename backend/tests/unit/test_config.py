@@ -51,6 +51,23 @@ def test_cors_parsing(tmp_path: Path) -> None:
     assert settings.cors_origins == ["http://127.0.0.1:5173", "http://localhost:5173"]
 
 
+def test_disabling_parser_sandbox_requires_explicit_ack(tmp_path: Path) -> None:
+    with pytest.raises(PydanticValidationError, match="UNSAFE_PARSER"):
+        Settings(
+            _env_file=None,
+            AUTORAG_STORAGE_DIR=str(tmp_path / "storage"),
+            parser_sandbox_enabled=False,
+        )
+    allowed = Settings(
+        _env_file=None,
+        AUTORAG_STORAGE_DIR=str(tmp_path / "storage"),
+        parser_sandbox_enabled=False,
+        AUTORAG_ALLOW_UNSAFE_PARSER=True,
+    )
+    assert allowed.parser_sandbox_enabled is False
+    assert allowed.allow_unsafe_parser is True
+
+
 def test_negative_limits_rejected() -> None:
     with pytest.raises(PydanticValidationError):
         Settings(_env_file=None, MAX_FILE_SIZE_MB=0)

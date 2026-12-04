@@ -49,6 +49,7 @@ def make_settings(tmp_path: Path, **overrides: object) -> Settings:
         "LOG_LEVEL": "WARNING",
         # La suite usa parsing en proceso; el sandbox tiene pruebas dedicadas.
         "parser_sandbox_enabled": False,
+        "allow_unsafe_parser": True,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)  # type: ignore[arg-type]
