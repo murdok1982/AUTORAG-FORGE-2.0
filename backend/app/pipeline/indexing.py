@@ -10,6 +10,7 @@ from app.contracts import ChunkData
 from app.core.container import ServiceContainer
 from app.db.repositories.indexing import OutboxRepository
 from app.vector.store import VectorStore
+from app.vector.validation import validate_batch
 
 logger = logging.getLogger(__name__)
 
@@ -34,28 +35,37 @@ class IndexingService:
         collection = self.container.collection
         version = self.embeddings.version
         generation = int(doc.get("chunk_generation") or 1)
-        if replace:
-            self.outbox.enqueue(
-                "delete_doc",
-                collection,
-                None,
-                {"doc_id": doc["id"]},
-                doc_id=str(doc["id"]),
-                generation=generation,
-                idempotency_key=f"delete_doc:{collection}:{doc['id']}:{generation}",
-                max_attempts=self.container.settings.outbox_max_attempts,
-            )
         texts = [chunk.content for chunk in chunks]
         vectors: list[list[float]] = []
         embed_error: str | None = None
         try:
             vectors = await self.embeddings.embed(texts)
+            validate_batch(
+                vectors,
+                expected_count=len(chunks),
+                dim=self.embeddings.dim,
+                model=self.embeddings.version,
+                version=self.embeddings.version,
+            )
         except Exception as exc:
-            # Sin embeddings no se pueden crear puntos; los chunks quedan en SQLite/FTS.
+            # Un lote inválido no debe borrar el índice anterior ni escribir
+            # parcialmente: los chunks quedan en SQLite/FTS y se reintenta.
+            vectors = []
             embed_error = f"{type(exc).__name__}: {exc}"
             logger.warning("Embeddings fallaron, indexación diferida: %s", embed_error)
         enqueued = 0
-        if vectors and len(vectors) == len(chunks):
+        if vectors:
+            if replace:
+                self.outbox.enqueue(
+                    "delete_doc",
+                    collection,
+                    None,
+                    {"doc_id": doc["id"]},
+                    doc_id=str(doc["id"]),
+                    generation=generation,
+                    idempotency_key=f"delete_doc:{collection}:{doc['id']}:{generation}",
+                    max_attempts=self.container.settings.outbox_max_attempts,
+                )
             for chunk, vector in zip(chunks, vectors, strict=True):
                 self.outbox.enqueue(
                     "upsert",
@@ -75,6 +85,11 @@ class IndexingService:
                             "language": doc.get("language") or "",
                             "version": version,
                             "chunk_generation": generation,
+                            "embedding_version": version,
+                            "embedding_model": self.embeddings.version,
+                            "embedding_dim": self.embeddings.dim,
+                            "embedding_digest": self.embeddings.digest,
+                            "embedding_backend": self.embeddings.backend,
                         },
                     },
                     doc_id=str(doc["id"]),
@@ -143,7 +158,7 @@ class IndexingService:
                     "payload": payload.get("payload", {}),
                 }
             ]
-            self.vector.upsert(collection, points)
+            self.vector.upsert(collection, points, dim=self.embeddings.dim)
         elif item["op"] == "delete_doc":
             self.vector.delete_document(collection, str(payload["doc_id"]))
         elif item["op"] == "delete_points":
