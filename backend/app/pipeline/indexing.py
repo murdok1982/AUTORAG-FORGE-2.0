@@ -74,6 +74,7 @@ class IndexingService:
                             "ordinal": chunk.ordinal,
                             "language": doc.get("language") or "",
                             "version": version,
+                            "chunk_generation": generation,
                         },
                     },
                     doc_id=str(doc["id"]),
