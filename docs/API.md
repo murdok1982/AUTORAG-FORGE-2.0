@@ -17,16 +17,26 @@ Base: `/api/v1` · OpenAPI JSON: `/api/v1/openapi.json` · Índice HTML: `/api/v
 
 `POST /chat/query` y `POST /chat/stream` devuelven, además de `citations`:
 
-- `claims[]`: afirmaciones atómicas con `claim_id`, `text`, `claim_type`
+- `citation_verification[]`: resultado auditable por cita con `valid`,
+  `source_valid`, `integrity_valid`, `excerpt_valid`, `page_valid`,
+  `section_valid`, `scope_valid`, `semantic_support`, `rejection_code`,
+  `rejection_reason` y `verified_at`. La integridad SHA-256 y el respaldo
+  semántico son campos distintos.
+- `claims[]`: afirmaciones atómicas con `claim_id`, `claim_text`, `claim_type`
   (`FACT`, `INFERENCE`, `HYPOTHESIS`, `CONTRADICTION`, `TEMPORAL_CLAIM`,
-  `UNKNOWN`), `status` (`INSUFFICIENT_EVIDENCE`, `LEVEL1_SOURCE`,
-  `LEVEL2_INTEGRITY`, `LEVEL3_SUPPORTED`, `LEVEL3_PARTIAL`), `confidence`,
-  `citation_ids`, `evidence[]` y `method` (`lexical_overlap`).
-- `claim_summary`: totales, cobertura y nota de método.
+  `UNKNOWN`), `support_status` (`SUPPORTED`, `PARTIALLY_SUPPORTED`,
+  `CONTRADICTED`, `INSUFFICIENT_EVIDENCE`, `UNVERIFIED`), `status` (nivel
+  detallado legado), `confidence`, `citation_ids`/`evidence_ids`,
+  `evidence[]`, `contradictions[]`, `decision_log[]` y
+  `verification_method` (`lexical_overlap+bigram`).
+- `claim_summary`: totales, cobertura, contradichas, no verificadas y nota de
+  método.
 - `retrieval.plan`: intención, complejidad, etapas activas, pesos y motivos.
 
-Los marcadores `CIT-*` inexistentes se neutralizan como `[cita no verificada]`
-en consulta normal y SSE; `invalid_citations` los enumera.
+Las citas se validan contra fuente, SHA-256 del chunk, extracto literal,
+páginas, sección y scope. Los marcadores `CIT-*` inexistentes se neutralizan
+como `[cita no verificada]` en consulta normal y SSE; `invalid_citations` los
+enumera y `POST /citations/validate` devuelve el motivo persistido.
 
 ## Registro de artefactos (ENGINE 12)
 
