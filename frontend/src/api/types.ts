@@ -144,6 +144,27 @@ export interface Citation {
   excerpt: string;
   score: number;
   valid: boolean;
+  chunk_hash?: string | null;
+  doc_sha256?: string | null;
+  doc_version?: number | null;
+  source?: string | null;
+}
+
+export interface CitationVerification {
+  citation_id: string;
+  doc_id: string;
+  chunk_id: string;
+  valid: boolean;
+  source_valid: boolean;
+  integrity_valid: boolean;
+  excerpt_valid: boolean;
+  page_valid: boolean;
+  section_valid: boolean;
+  scope_valid: boolean;
+  semantic_support: number;
+  rejection_code: string | null;
+  rejection_reason: string | null;
+  verified_at: string;
 }
 
 export interface ClaimEvidence {
@@ -153,9 +174,19 @@ export interface ClaimEvidence {
   level: number;
   excerpt: string;
   support: number;
+  secondary_support?: number;
+  contradiction?: string | null;
 }
 
+export type ClaimSupportStatus =
+  | "SUPPORTED"
+  | "PARTIALLY_SUPPORTED"
+  | "CONTRADICTED"
+  | "INSUFFICIENT_EVIDENCE"
+  | "UNVERIFIED";
+
 export type ClaimStatus =
+  | ClaimSupportStatus
   | "INSUFFICIENT_EVIDENCE"
   | "LEVEL1_SOURCE"
   | "LEVEL2_INTEGRITY"
@@ -173,10 +204,16 @@ export interface Claim {
     | "TEMPORAL_CLAIM"
     | "UNKNOWN";
   status: ClaimStatus;
+  support_status?: ClaimSupportStatus;
   confidence: number;
   citation_ids: string[];
+  evidence_ids?: string[];
   evidence: ClaimEvidence[];
+  contradictions?: Array<{ citation_id: string; reason: string; support: number }>;
+  secondary_support?: number;
+  agreement?: boolean;
   method: string;
+  verification_method?: string;
 }
 
 export interface ClaimSummary {
@@ -184,8 +221,13 @@ export interface ClaimSummary {
   supported: number;
   partial: number;
   unsupported: number;
+  contradicted?: number;
+  insufficient_evidence?: number;
+  unverified?: number;
+  rejected?: number;
   coverage: number;
   method: string;
+  verification_method?: string;
   note: string;
 }
 
@@ -263,6 +305,7 @@ export interface ChatResponse {
   answer_engine: string;
   model: string | null;
   citations: Citation[];
+  citation_verification: CitationVerification[];
   claims: Claim[];
   claim_summary: ClaimSummary;
   agents: AgentTrace;
