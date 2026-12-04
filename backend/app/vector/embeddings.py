@@ -11,8 +11,9 @@ from collections import Counter
 from typing import Protocol
 
 from app.config import Settings
-from app.core.errors import ModelUnavailableError
+from app.core.errors import ModelUnavailableError, ValidationError
 from app.llm.ollama import OllamaClient
+from app.vector.validation import validate_batch
 
 logger = logging.getLogger(__name__)
 _WORD = re.compile(r"\w+", re.UNICODE)
@@ -105,10 +106,18 @@ class OllamaEmbedder:
         for start in range(0, len(texts), self.batch_size):
             batch = texts[start : start + self.batch_size]
             result = await self.client.embed(batch, model=self.model)
-            if result and len(result[0]) != self._dim:
+            if len(result) != len(batch):
                 raise ModelUnavailableError(
-                    f"Dimensión inesperada del modelo {self.model}: {len(result[0])} != {self._dim}"
+                    f"El modelo {self.model} devolvió {len(result)} embeddings "
+                    f"para {len(batch)} textos"
                 )
+            validate_batch(
+                result,
+                expected_count=len(batch),
+                dim=self._dim,
+                model=self.model,
+                version=self.version,
+            )
             vectors.extend(result)
         return vectors
 
@@ -169,12 +178,31 @@ class EmbeddingEngine:
     def is_fallback(self) -> bool:
         return self._embedder.is_fallback
 
+    @property
+    def digest(self) -> str:
+        """Identidad estable de la configuración de embeddings del índice."""
+        payload = f"{self.version}|{self.dim}|{self.backend}".encode()
+        return hashlib.sha256(payload).hexdigest()
+
     async def embed(self, texts: list[str]) -> list[list[float]]:
         if not self._ready:
             await self.initialize()
         if not texts:
             return []
-        return await self._embedder.embed(texts)
+        vectors = await self._embedder.embed(texts)
+        try:
+            validate_batch(
+                vectors,
+                expected_count=len(texts),
+                dim=self.dim,
+                model=self.version,
+                version=self.version,
+            )
+        except ValidationError as exc:
+            self.last_error = str(exc)
+            raise
+        self.last_error = None
+        return vectors
 
     async def embed_one(self, text: str) -> list[float]:
         vectors = await self.embed([text])
