@@ -15,7 +15,7 @@ from app.graph.builder import GraphService
 from app.graph.extractor import normalize_name
 from app.rag.agents import EvidenceOrchestrator
 from app.rag.answer import AnswerEngine
-from app.rag.citations import build_citations, extract_markers, filter_cited, validate_all
+from app.rag.citations import build_citations, extract_markers, filter_cited, verify_all
 from app.rag.claims import claim_summary, verify_claims
 from app.rag.planner import RetrievalPlan, build_plan
 from app.rag.retrieval import RetrievalService, ScopeFilter
@@ -50,6 +50,7 @@ class RagService:
         list[dict[str, Any]],
         dict[str, Any],
         dict[str, Any],
+        list[dict[str, Any]],
     ]:
         """Post-proceso único de citas para consulta normal y streaming SSE.
 
@@ -61,7 +62,13 @@ class RagService:
         known_ids = {citation.citation_id for citation in citations}
         referenced = extract_markers(answer_text)
         unknown = [marker for marker in referenced if marker not in known_ids]
-        valid, invalid = validate_all(citations, chunk_map_all, docs)
+        valid, invalid, verification = verify_all(
+            citations,
+            chunk_map_all,
+            docs,
+            scope_ids=scope_ids,
+            require_hash=True,
+        )
         # Un marcador referenciado por el modelo que no corresponde a ninguna cita
         # construida es, por definición, una referencia inexistente: se reporta y
         # se neutraliza igual que una cita construida que no supera validación.
@@ -72,6 +79,17 @@ class RagService:
                 f"Se descartaron {len(invalid)} citas que no coincidían con el texto "
                 "original o no eran verificables."
             )
+        rejection_counts: dict[str, int] = {}
+        for result in verification:
+            if not result.valid and result.rejection_code:
+                rejection_counts[result.rejection_code] = (
+                    rejection_counts.get(result.rejection_code, 0) + 1
+                )
+        if rejection_counts:
+            detail = ", ".join(
+                f"{code}={count}" for code, count in sorted(rejection_counts.items())
+            )
+            limitations.append(f"Motivos de rechazo de citas: {detail}.")
         if selected and "CIT-" not in final_text:
             final_text = (
                 final_text.rstrip()
@@ -82,7 +100,23 @@ class RagService:
             limitations.append(
                 "La respuesta no aportó referencias verificables: no se adjuntaron fuentes."
             )
-        claims = verify_claims(final_text, valid, chunk_map_all, docs)
+        settings = self.container.settings
+        claims = verify_claims(
+            final_text,
+            valid,
+            chunk_map_all,
+            docs,
+            support_threshold=float(
+                self.container.settings_repo.get(
+                    "claim_support_threshold", settings.claim_support_threshold
+                )
+            ),
+            partial_threshold=float(
+                self.container.settings_repo.get(
+                    "claim_partial_threshold", settings.claim_partial_threshold
+                )
+            ),
+        )
         summary = claim_summary(claims)
         if summary["unsupported"]:
             limitations.append(
@@ -119,6 +153,7 @@ class RagService:
             claims_payload,
             summary,
             trace.to_dict(),
+            [result.to_dict() for result in verification],
         )
 
     async def query(
@@ -178,6 +213,7 @@ class RagService:
             claims,
             summary,
             agents,
+            verification,
         ) = self._finalize(
             generation["answer"],
             chunks,
@@ -203,10 +239,11 @@ class RagService:
                 "claim_summary": summary,
                 "plan": retrieval.get("plan"),
                 "agents": agents,
+                "citation_verification": verification,
             },
         )
         self.container.chat.save_citations(
-            assistant["id"], [citation.to_dict() for citation in selected]
+            assistant["id"], self._citation_payloads(selected, verification)
         )
         self._remember_query(
             question, conversation_id, str(assistant["id"]), selected, plan
@@ -226,6 +263,7 @@ class RagService:
             claims=claims,
             claim_summary=summary,
             agents=agents,
+            citation_verification=verification,
         )
         return answer
 
@@ -296,6 +334,7 @@ class RagService:
                 claims,
                 summary,
                 agents,
+                verification,
             ) = self._finalize(
                 completed["answer"],
                 chunks,
@@ -320,10 +359,11 @@ class RagService:
                     "claims": claims,
                     "claim_summary": summary,
                     "agents": agents,
+                    "citation_verification": verification,
                 },
             )
             self.container.chat.save_citations(
-                assistant["id"], [citation.to_dict() for citation in selected]
+                assistant["id"], self._citation_payloads(selected, verification)
             )
             self._remember_query(
                 question, conv_id, str(assistant["id"]), selected, plan
@@ -344,6 +384,7 @@ class RagService:
                     "claims": claims,
                     "claim_summary": summary,
                     "agents": agents,
+                    "citation_verification": verification,
                 },
             }
         except Exception as exc:
@@ -352,6 +393,18 @@ class RagService:
                 "event": "error",
                 "data": {"message": "No se pudo completar la consulta", "code": type(exc).__name__},
             }
+
+    @staticmethod
+    def _citation_payloads(
+        selected: list[Any], verification: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        by_id = {item["citation_id"]: item for item in verification}
+        payloads: list[dict[str, Any]] = []
+        for citation in selected:
+            payload = citation.to_dict()
+            payload["verification"] = by_id.get(citation.citation_id)
+            payloads.append(payload)
+        return payloads
 
     def _remember_query(
         self,
@@ -480,6 +533,8 @@ class RagService:
                 docs[chunk["doc_id"]] = doc
             chunk["doc_title"] = doc.get("title", "")
             chunk["doc_author"] = doc.get("author")
+            chunk["doc_format"] = doc.get("format")
+            chunk["doc_sha256"] = doc.get("sha256")
             chunk["_score"] = 0.25
             chunk_map[chunk_id] = chunk
             extra_chunks.append(chunk)

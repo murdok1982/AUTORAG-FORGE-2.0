@@ -14,7 +14,8 @@ from app.api.deps import get_container, require_admin
 from app.contracts import Citation
 from app.core.container import ServiceContainer
 from app.core.errors import ValidationError
-from app.rag.citations import validate_citation
+from app.rag.citations import verify_citation
+from app.rag.retrieval import ScopeFilter
 
 router = APIRouter(tags=["chat"])
 
@@ -146,11 +147,16 @@ async def validate_citations_endpoint(
         message = container.chat.get_message(message_id)
         if message["role"] != "assistant":
             raise ValidationError("Solo se validan mensajes del asistente")
+        conversation = container.chat.find_conversation(message["conversation_id"])
+        scope = ScopeFilter.from_dict(conversation.get("scope") if conversation else None)
+        scope_ids = container.rag.retrieval.resolve_scope(scope) if scope.active else None
         for stored in container.chat.citations(message_id):
+            doc = container.documents.find(str(stored["doc_id"]))
+            doc_title = str(doc.get("title") or "") if doc else ""
             citation = Citation(
                 citation_id=str(stored["citation_id"]),
                 doc_id=str(stored["doc_id"]),
-                doc_title=str(stored.get("doc_title") or ""),
+                doc_title=doc_title,
                 chapter=stored.get("chapter"),
                 page_start=stored.get("page_start"),
                 page_end=stored.get("page_end"),
@@ -159,22 +165,27 @@ async def validate_citations_endpoint(
                 score=float(stored.get("score") or 0.0),
                 valid=bool(stored.get("valid", True)),
                 chunk_hash=stored.get("chunk_hash"),
+                doc_sha256=stored.get("doc_sha256"),
+                doc_version=stored.get("doc_version"),
+                source=stored.get("source"),
             )
             chunk = container.chunks.find(citation.chunk_id)
-            doc = container.documents.find(citation.doc_id)
-            expected_title = (
-                doc.get("title") if doc and citation.doc_title else None
+            verification = verify_citation(
+                citation,
+                chunk,
+                doc_title if doc else None,
+                docs={citation.doc_id: doc} if doc else {},
+                scope_ids=scope_ids,
+                require_hash=True,
             )
-            valid = bool(
-                chunk
-                and doc
-                and validate_citation(citation, chunk, expected_title)
-            )
+            if stored.get("id"):
+                container.chat.store_citation_verification(
+                    str(stored["id"]), verification.to_dict(), verification.valid
+                )
             results.append(
                 {
                     "message_id": message_id,
-                    "citation_id": citation.citation_id,
-                    "valid": valid,
+                    **verification.to_dict(),
                 }
             )
     return {

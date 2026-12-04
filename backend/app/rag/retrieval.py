@@ -220,6 +220,7 @@ class RetrievalService:
             chunk["doc_title"] = doc.get("title", "")
             chunk["doc_author"] = doc.get("author")
             chunk["doc_format"] = doc.get("format")
+            chunk["doc_sha256"] = doc.get("sha256")
         scores = dict(fused)
         selected_ids = [chunk_id for chunk_id, _ in fused[:top_k]]
         if use_rerank and selected_ids:
@@ -239,6 +240,8 @@ class RetrievalService:
                 doc = docs.get(chunk["doc_id"], {})
                 chunk["doc_title"] = doc.get("title", "")
                 chunk["doc_author"] = doc.get("author")
+                chunk["doc_format"] = doc.get("format")
+                chunk["doc_sha256"] = doc.get("sha256")
         top_chunks = [
             chunk_map[chunk_id] for chunk_id in selected_ids if chunk_id in chunk_map
         ]
@@ -398,7 +401,7 @@ class RetrievalService:
             return {}
         placeholders = ",".join("?" for _ in doc_ids)
         rows = self.container.db.query_all(
-            "SELECT id, title, author, format, language FROM documents "
+            "SELECT id, title, author, format, language, sha256 FROM documents "
             f"WHERE id IN ({placeholders})",
             tuple(doc_ids),
         )
