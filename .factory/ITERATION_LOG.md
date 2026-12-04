@@ -157,3 +157,40 @@ migraciones: 001..008 aplicadas e idempotentes
 - Nivel 3 de claims es léxico, no NLI.
 - Contradicciones temporales semánticas y Agent routing por rol pendientes.
 - Sin cifrado en reposo.
+
+---
+
+## Iteración V4 — Corrección P0/P1 y gobernanza (2026-12-04)
+
+### Objetivo
+Cerrar las brechas P0/P1 detectadas en la auditoría forense sin reescribir lo
+que ya funcionaba: citas, claims, reindexación, outbox, embeddings y sandbox.
+
+### Cambios entregados
+| Área | Cambio | Evidencia |
+|---|---|---|
+| Citas | `CitationVerificationResult`, verificación de fuente/hash/extracto/página/sección/scope, motivos de rechazo | 19 unit + 4 integration |
+| Persistencia | Migración 009: `chunk_hash`, `doc_sha256`, `doc_version`, `source`, `verification_json` | Revalidación histórica |
+| Claims | `support_status`, contradicción por polaridad/año, segunda evaluación bigramas, umbrales configurables | 16 pruebas |
+| Reindexación | Swap transaccional, `chunk_history`, rollback y poda | 3 unit + 1 E2E |
+| Outbox | Idempotencia, leases, backoff con jitter, DLQ, recuperación de leases | 6 pruebas |
+| Embeddings | Validación de cardinalidad, dimensión, NaN/infinito, norma; digest en payload | 10 pruebas |
+| Sandbox | `AUTORAG_ALLOW_UNSAFE_PARSER` obligatorio para desactivarlo | 1 prueba |
+| UI | Tipos de verificación, estados canónicos y citas rechazadas con motivo | 31 Vitest |
+| Dependencias | `cross-spawn` crítico corregido; 4 LOW KaTeX aceptadas | `npm audit` |
+
+### Verificación ejecutada
+```text
+backend: 458 passed (baseline 408 + 50 nuevas)
+frontend: typecheck OK · eslint OK · 31 Vitest PASS · build OK
+ruff/mypy: limpios
+pip-audit: 0 vulnerabilidades
+npm audit: 0 critical / 0 high / 4 low
+```
+
+### Brechas que permanecen
+- Cobertura global medida < 90 %.
+- IDs AC duplicados y referencias históricas de TASKS.
+- Benchmarks > 100k chunks no ejecutados.
+- NLI real, audio/vídeo y contradicciones temporales semánticas pendientes.
+- Release: `CONDITIONAL` (ver `RELEASE_READINESS.md`).
