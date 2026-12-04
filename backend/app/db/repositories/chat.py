@@ -132,8 +132,9 @@ class ChatRepository:
                 conn.execute(
                     """
                     INSERT INTO citations(id, message_id, citation_id, doc_id, chunk_id,
-                        chapter, page_start, page_end, excerpt, score, valid)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                        chapter, page_start, page_end, excerpt, score, valid,
+                        chunk_hash, doc_sha256, doc_version, source, verification_json)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
                     (
                         new_id("cit"),
@@ -147,6 +148,14 @@ class ChatRepository:
                         citation.get("excerpt", "")[:4000],
                         float(citation.get("score", 0.0)),
                         1 if citation.get("valid", True) else 0,
+                        citation.get("chunk_hash"),
+                        citation.get("doc_sha256"),
+                        citation.get("doc_version"),
+                        citation.get("source"),
+                        json.dumps(
+                            citation.get("verification") or {},
+                            ensure_ascii=False,
+                        ),
                     ),
                 )
 
@@ -156,7 +165,22 @@ class ChatRepository:
         )
         for row in rows:
             row["valid"] = bool(row["valid"])
+            if row.get("verification_json"):
+                try:
+                    row["verification"] = json.loads(row["verification_json"])
+                except json.JSONDecodeError:
+                    row["verification"] = None
+            row.pop("verification_json", None)
         return rows
+
+    def store_citation_verification(
+        self, citation_row_id: str, payload: dict[str, Any], valid: bool
+    ) -> None:
+        with self.db.transaction() as conn:
+            conn.execute(
+                "UPDATE citations SET verification_json=?, valid=? WHERE id=?",
+                (json.dumps(payload, ensure_ascii=False), 1 if valid else 0, citation_row_id),
+            )
 
     def count_queries(self) -> int:
         return int(

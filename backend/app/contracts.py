@@ -190,6 +190,9 @@ class Citation:
     score: float = 0.0
     valid: bool = True
     chunk_hash: str | None = None
+    doc_sha256: str | None = None
+    doc_version: int | None = None
+    source: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -201,9 +204,61 @@ class Citation:
             "page_end": self.page_end,
             "chunk_id": self.chunk_id,
             "chunk_hash": self.chunk_hash,
+            "doc_sha256": self.doc_sha256,
+            "doc_version": self.doc_version,
+            "source": self.source,
             "excerpt": self.excerpt,
             "score": round(self.score, 4),
             "valid": self.valid,
+        }
+
+
+@dataclass
+class CitationVerificationResult:
+    """Resultado auditable de la verificación de una cita.
+
+    ``integrity_valid`` (SHA-256 del fragmento) y ``semantic_support`` (apoyo
+    léxico del extracto sobre la evidencia) son propiedades distintas: una cita
+    puede ser criptográficamente íntegra y no demostrar la conclusión.
+    """
+
+    citation_id: str
+    doc_id: str
+    chunk_id: str
+    valid: bool
+    source_valid: bool
+    integrity_valid: bool
+    excerpt_valid: bool
+    page_valid: bool
+    section_valid: bool
+    scope_valid: bool
+    semantic_support: float
+    rejection_code: str | None
+    rejection_reason: str | None
+    verified_at: str
+    require_hash: bool = True
+    doc_version: int | None = None
+    source: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "citation_id": self.citation_id,
+            "doc_id": self.doc_id,
+            "chunk_id": self.chunk_id,
+            "valid": self.valid,
+            "source_valid": self.source_valid,
+            "integrity_valid": self.integrity_valid,
+            "excerpt_valid": self.excerpt_valid,
+            "page_valid": self.page_valid,
+            "section_valid": self.section_valid,
+            "scope_valid": self.scope_valid,
+            "semantic_support": round(self.semantic_support, 4),
+            "rejection_code": self.rejection_code,
+            "rejection_reason": self.rejection_reason,
+            "verified_at": self.verified_at,
+            "require_hash": self.require_hash,
+            "doc_version": self.doc_version,
+            "source": self.source,
         }
 
 
@@ -230,6 +285,7 @@ class ChatAnswer:
     claims: list[dict[str, Any]] = field(default_factory=list)
     claim_summary: dict[str, Any] = field(default_factory=dict)
     agents: dict[str, Any] = field(default_factory=dict)
+    citation_verification: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -239,6 +295,7 @@ class ChatAnswer:
             "answer_engine": self.engine,
             "model": self.model,
             "citations": [citation.to_dict() for citation in self.citations],
+            "citation_verification": self.citation_verification,
             "claims": self.claims,
             "claim_summary": self.claim_summary,
             "agents": self.agents,
