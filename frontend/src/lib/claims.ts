@@ -3,6 +3,10 @@ import type { ClaimStatus } from "../api/types";
 export type ClaimTone = "success" | "warning" | "danger" | "info" | "neutral";
 
 const LABELS: Record<ClaimStatus, string> = {
+  SUPPORTED: "Respaldada",
+  PARTIALLY_SUPPORTED: "Parcial",
+  CONTRADICTED: "Contradicha",
+  UNVERIFIED: "Sin verificar",
   LEVEL3_SUPPORTED: "Respaldada",
   LEVEL3_PARTIAL: "Parcial",
   LEVEL2_INTEGRITY: "Solo integridad",
@@ -11,6 +15,10 @@ const LABELS: Record<ClaimStatus, string> = {
 };
 
 const TONES: Record<ClaimStatus, ClaimTone> = {
+  SUPPORTED: "success",
+  PARTIALLY_SUPPORTED: "warning",
+  CONTRADICTED: "danger",
+  UNVERIFIED: "info",
   LEVEL3_SUPPORTED: "success",
   LEVEL3_PARTIAL: "warning",
   LEVEL2_INTEGRITY: "neutral",
