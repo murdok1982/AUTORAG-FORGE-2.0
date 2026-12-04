@@ -9,6 +9,15 @@ describe("claim presentation", () => {
     expect(claimLabel("INSUFFICIENT_EVIDENCE")).toBe("Sin evidencia");
   });
 
+  it("etiqueta los estados canónicos V4", () => {
+    expect(claimLabel("SUPPORTED")).toBe("Respaldada");
+    expect(claimLabel("PARTIALLY_SUPPORTED")).toBe("Parcial");
+    expect(claimLabel("CONTRADICTED")).toBe("Contradicha");
+    expect(claimLabel("UNVERIFIED")).toBe("Sin verificar");
+    expect(claimTone("CONTRADICTED")).toBe("danger");
+    expect(claimTone("SUPPORTED")).toBe("success");
+  });
+
   it("no oculta estados desconocidos", () => {
     expect(claimLabel("NUEVO_ESTADO")).toBe("NUEVO_ESTADO");
     expect(claimTone("NUEVO_ESTADO")).toBe("neutral");
