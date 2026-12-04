@@ -2,7 +2,10 @@
 
 - **Project Name:** AutoRAG-Forge 3.0 (evolución incremental sobre 2.0)
 - **Current Phase:** `PHASE 0/1 V3` (auditoría + normalización SDD)
-- **Progress:** calculado con `bash scripts/progress.sh` → **82/92 verificadas (89,1 %)**; 3 en curso y 7 pendientes (2026-12-02)
+- **Progress:** el contador histórico (`82/92`, 2026-12-02) **no se reutiliza**
+  como evidencia: varias tareas tienen `[x]` y `Estado: - [ ]` a la vez. El
+  estado válido es el de `BASELINE_AUDIT.md` y `TRACEABILITY_MATRIX.md`
+  (auditoría 2026-12-04). Ver `PHASE V4` para las tareas nuevas.
 - **Release:** `CONDITIONAL` (sin CRITICAL/HIGH abiertos; ver `RISK_REGISTER.md`)
 - **State Legend:**
   - `- [ ]` Pending
@@ -854,3 +857,82 @@
 | 2026-12-02 | V3-003 | `pytest tests/unit/test_claims.py` | 10 PASS |
 | 2026-12-02 | Suite completa | `uv run pytest -q` | 287 PASS |
 | 2026-12-02 | Lint/tipos | `ruff check . && mypy app` | limpio |
+
+---
+
+## PHASE V4: CORRECCIÓN P0/P1 Y GOBERNANZA (2026-12-04)
+
+> Estados basados en ejecución real de esta auditoría. La cabecera histórica
+> `82/92` no se reutiliza como evidencia: contiene casillas antiguas con
+> `Estado: - [ ]`. Ver `BASELINE_AUDIT.md` y `TRACEABILITY_MATRIX.md`.
+
+- [x] **V4-001** Verificación canónica de citas y contrato de rechazo.
+  - **Prioridad:** P0 · **Agente:** @evidence-engineer
+  - **Archivos:** `app/contracts.py`, `app/rag/citations.py`, `app/api/routes/chat.py`
+  - **Criterios:** fuente, integridad SHA-256, extracto, páginas, sección y
+    scope verificados por separado; hash ausente/malformado rechazado en
+    producción; motivo y timestamp persistidos.
+  - **Evidencia:** `tests/unit/test_citation_verification.py` (19),
+    `tests/integration/test_citation_provenance.py` (4); `ruff`/`mypy` limpios.
+
+- [x] **V4-002** Claims con estados canónicos y segunda evaluación.
+  - **Prioridad:** P1 · **Agente:** @evidence-engineer
+  - **Archivos:** `app/rag/claims.py`, `app/rag/agents.py`, `app/config.py`
+  - **Criterios:** `SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONTRADICTED`,
+    `INSUFFICIENT_EVIDENCE`, `UNVERIFIED`; decisión registrada; umbral
+    configurable; el generador no es la única autoridad.
+  - **Evidencia:** `tests/unit/test_claims.py` (11),
+    `tests/unit/test_claim_support.py` (5); el supervisor bloquea
+    contradicciones.
+
+- [x] **V4-003** Procedencia persistida de citas.
+  - **Prioridad:** P0 · **Agente:** @database-engineer
+  - **Archivos:** `app/db/migrations/009_citation_integrity.sql`,
+    `app/db/repositories/chat.py`
+  - **Criterios:** `chunk_hash`, `doc_sha256`, `doc_version`, `source` y
+    `verification_json` sobreviven al reinicio y se revalidan.
+
+- [x] **V4-004** Reindexación atómica con generaciones y rollback.
+  - **Prioridad:** P0 · **Agente:** @database-engineer
+  - **Archivos:** `app/db/migrations/011_chunk_generations.sql`,
+    `app/db/repositories/chunks.py`, `app/pipeline/runner.py`
+  - **Criterios:** swap transaccional, historial, rollback y poda; la generación
+    activa permanece consultable hasta el commit.
+  - **Evidencia:** `tests/unit/test_chunk_generations.py` (3),
+    `tests/integration/test_reindex_generations.py` (1).
+
+- [x] **V4-005** Outbox transaccional recuperable.
+  - **Prioridad:** P0 · **Agente:** @database-engineer
+  - **Archivos:** `app/db/migrations/010_outbox_resilience.sql`,
+    `app/db/repositories/indexing.py`, `app/pipeline/indexing.py`
+  - **Criterios:** idempotencia, lease, claim atómico, backoff con jitter, DLQ,
+    recuperación de leases y orden por documento/generación.
+  - **Evidencia:** `tests/unit/test_outbox_resilience.py` (6).
+
+- [x] **V4-006** Validación estricta de embeddings.
+  - **Prioridad:** P1 · **Agente:** @local-ai-engineer
+  - **Archivos:** `app/vector/validation.py`, `app/vector/embeddings.py`,
+    `app/vector/store.py`, `app/pipeline/indexing.py`
+  - **Criterios:** cardinalidad, dimensión, tipo, NaN/infinito, norma; un lote
+    inválido no borra ni escribe el índice; digest del índice en payload.
+  - **Evidencia:** `tests/unit/test_embedding_validation.py` (8),
+    `tests/unit/test_embedding_batch_atomicity.py` (2).
+
+- [x] **V4-007** Guardia de sandbox en producción.
+  - **Prioridad:** P0 · **Agente:** @security-engineer
+  - **Archivos:** `app/config.py`, `app/pipeline/runner.py`
+  - **Criterios:** desactivar el sandbox exige `AUTORAG_ALLOW_UNSAFE_PARSER=true`.
+  - **Evidencia:** `tests/unit/test_config.py::test_disabling_parser_sandbox_requires_explicit_ack`.
+
+- [x] **V4-008** Artefactos de auditoría de Fase 0.
+  - **Archivos:** `BASELINE_AUDIT.md`, `CURRENT_STATE.md`,
+    `TRACEABILITY_MATRIX.md`, `TECHNICAL_DEBT.md`, `RELEASE_READINESS.md`.
+  - **Evidencia:** suite backend 408 PASS; ruff/mypy limpios; frontend 30 PASS.
+
+- [ ] **V4-009** Normalizar IDs AC duplicados y referencias de TASKS.
+- [ ] **V4-010** Elevar cobertura global a 90 % con módulos críticos ≥95 %.
+- [ ] **V4-011** Benchmarks reproducibles 250k/500k/1M chunks y multi-worker.
+- [ ] **V4-012** Detección semántica de contradicciones temporales.
+- [ ] **V4-013** Ingesta multimodal de audio y vídeo con evidencia temporal.
+- [ ] **V4-014** NLI/cross-encoder local real para respaldo semántico.
+- [ ] **V4-015** Re-auditoría AppSec final y release gate completo.
