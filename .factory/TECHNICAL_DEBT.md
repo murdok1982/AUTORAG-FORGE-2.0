@@ -7,7 +7,7 @@
 | ID | Deuda | Evidencia | Impacto | Prioridad | Fase de pago |
 |---|---|---|---|---|---|
 | TD-01 | Referencias `Verification Test` de `SPEC.md` no resolubles | 28/43 referencias no encontraban archivo/función | Estados SDD no auditables | P0 | 1 |
-| TD-02 | Cobertura global 86 % (< 90 %) | `pytest --cov=app` | Riesgo de regresión | P1 | 1–14 |
+| TD-02 | Cobertura global 87 % (< 90 %) | `pytest --cov=app` | Riesgo de regresión | P1 | 1–14 |
 | TD-03 | `app/rag/citations.py` al 83 % (58 % baseline) | coverage V3 | Integridad de citas crítica | P1 | Parcialmente pagada |
 | TD-04 | Ausencia de Query Planner adaptativo | `RagService` usa una combinación fija | No hay justificación por consulta | P1 | 3 |
 | TD-05 | Nivel 3 de claims es léxico, no NLI | `claims.py` `method=lexical_overlap` | Respaldo semántico aproximado | P1 (declarado) | 2/5 |
@@ -38,7 +38,7 @@
 | TD-30 | Claims sin estados canónicos ni segunda evaluación | `claims.py` previo | Respaldo semántico opaco | P1 | **Pagada parcialmente (V4-002)** |
 | TD-31 | IDs `AC-39..AC-43` duplicados en SPEC | `SPEC.md` | Trazabilidad ambigua | P1 | Planificada (V4-009) |
 | TD-32 | `TASKS.md` con estados contradictorios y referencias inexistentes | 82 `[x]` vs `Estado: [ ]`; 13 archivos ausentes | Gobernanza SDD | P1 | Planificada (V4-009) |
-| TD-33 | Cobertura global 85 % (< 90 %) | coverage 2026-12-04 | Riesgo de regresión | P1 | V4-010 |
+| TD-33 | Cobertura global 87 % (< 90 %) | coverage 2026-12-04 | Riesgo de regresión | P1 | V4-010 |
 | TD-34 | Benchmarks > 100k chunks no medidos | `docs/BENCHMARKS.md` | Escalabilidad no demostrada | P2 | V4-011 |
 | TD-35 | Sin NLI/cross-encoder local real | `claims.py`, `rerank.py` | Respaldo semántico aproximado | P2 | Declarado |
 | TD-36 | Sin ingesta de audio/vídeo | `ingestion/parsers/*` | Multimodal incompleto | P2 | Declarado |

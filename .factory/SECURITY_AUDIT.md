@@ -186,8 +186,10 @@ $ npm audit --audit-level=high
 4 low severity vulnerabilities (KaTeX)
 0 critical, 0 high
 
-$ uv run pytest tests/security -q
-# ejecutado dentro de la suite completa V4
+$ uv run pytest -q --cov=app
+459 passed, 87 % cobertura
+# incluye tests/security completo (traversal, zip/XML, SSRF, citas,
+# prompt injection, scope, sesiones, rate limit, logs, sandbox)
 ```
 
 ### 8.3 Veredicto V4

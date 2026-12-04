@@ -15,9 +15,9 @@
 | REQ-01 ingesta | AC-04 dedup | `ingestion/service.py` | `tests/integration/test_ingestion.py::test_duplicate_detection` | TESTED |
 | REQ-01 ingesta | AC-05 traversal | `core/security.py::safe_join` | `tests/security/test_file_security.py` | TESTED |
 | REQ-01 ingesta | AC-06 tamaño/ZIP | `core/security.py` | `tests/security/test_file_security.py` | TESTED |
-| REQ-02 indexación | AC-07 outbox/reconciliación | `db/repositories/indexing.py`, `pipeline/indexing.py` | `tests/integration/test_indexing.py::test_outbox_flush_and_reconcile` | PARTIAL (outbox básico) |
+| REQ-02 indexación | AC-07 outbox/reconciliación | `db/repositories/indexing.py`, `pipeline/indexing.py` | `test_indexing.py` + `tests/unit/test_outbox_resilience.py` | VERIFIED (leases, backoff, DLQ) |
 | REQ-02 indexación | AC-08 versionado/rollback | `vector/store.py`, `IndexVersionRepository` | `test_indexing.py::test_index_version_activation_and_rollback` | TESTED |
-| REQ-02 indexación | AC-09 reindex idempotente | `pipeline/runner.py::_stage_chunk` | `test_indexing.py::test_reindex_is_idempotent` | **PARTIAL (destructivo)** |
+| REQ-02 indexación | AC-09 reindex idempotente | `pipeline/runner.py::_stage_chunk`, `chunks.py` | `test_chunk_generations.py`, `test_reindex_generations.py` | VERIFIED (swap atómico) |
 | REQ-03 cola | AC-10 reanudación | `pipeline/runner.py`, `db/repositories/jobs.py` | `test_queue.py::test_resume_after_crash_skips_completed_stages` | TESTED |
 | REQ-03 cola | AC-11 leases/DLQ | `db/repositories/jobs.py` | `test_queue.py::test_lease_recovery_and_dlq` | TESTED |
 | REQ-03 cola | AC-12 cancelación | `pipeline/runner.py` | `test_queue.py::test_cooperative_cancellation` | TESTED |
@@ -30,13 +30,13 @@
 | REQ-06 RAG | AC-19 BM25 | `db/repositories/chunks.py` | `test_rag.py::test_bm25_returns_relevant_chunk` | TESTED |
 | REQ-06 RAG | AC-20 vector | `vector/store.py` | `test_rag.py::test_vector_search_returns_neighbours` | TESTED |
 | REQ-06 RAG | AC-21 RRF | `rag/retrieval.py` | `tests/unit/test_rrf.py` | TESTED |
-| REQ-06 RAG | AC-22 citas | `rag/citations.py` | `test_rag.py::test_hybrid_query_with_valid_citations` | PARTIAL |
-| REQ-06 RAG | AC-23 citas falsas | `rag/citations.py` | `test_citation_tampering.py`, `test_citation_parity.py` | PARTIAL (hash ausente omitido) |
+| REQ-06 RAG | AC-22 citas | `rag/citations.py` | `test_citation_verification.py`, `test_citation_provenance.py` | VERIFIED |
+| REQ-06 RAG | AC-23 citas falsas | `rag/citations.py` | `test_citation_tampering.py`, `test_citation_parity.py` | VERIFIED (hash obligatorio) |
 | REQ-06 RAG | AC-24 SSE | `rag/service.py`, `api/routes/chat.py` | `test_chat_stream.py` | TESTED |
 | REQ-06 RAG | AC-25 GraphRAG | `rag/service.py` | `test_rag.py::test_graph_synthesis_expands_entities` | TESTED |
 | REQ-06 RAG | AC-26 sin evidencia | `rag/answer.py` | `tests/unit/test_answer_guard.py` | TESTED |
 | REQ-06 RAG | AC-27 conversaciones | `db/repositories/chat.py` | `test_conversations.py` | TESTED |
-| REQ-06 RAG | AC-39 claims | `rag/claims.py` | `tests/unit/test_claims.py` | PARTIAL (modelo de estados distinto) |
+| REQ-06 RAG | AC-39 claims | `rag/claims.py` | `test_claims.py`, `test_claim_support.py` | VERIFIED con límite léxico declarado |
 | REQ-06 RAG | AC-40 planner | `rag/planner.py` | `test_planner.py`, `test_planner_api.py` | TESTED |
 | REQ-06 RAG | AC-42 registry | `db/repositories/registry.py` | `test_registry.py` | TESTED |
 | REQ-06 RAG | AC-43 memoria | `db/repositories/memory.py` | `test_memory.py` | TESTED |
@@ -56,7 +56,7 @@
 | REQ-10 backup | AC-40 restore | `backup/service.py` | `test_backup.py::test_restore_isolated_reproduces_data` | TESTED (ID duplicado) |
 | REQ-10 ops | AC-41 doctor | `scripts/doctor.sh` | comando shell | TESTED (ID duplicado) |
 | REQ-11 rendimiento | AC-42 umbrales | `tests/performance/test_perf_smoke.py` | pytest perf | TESTED (ID duplicado) |
-| REQ-11 rendimiento | AC-43 suite | suite completa | `pytest -q` | PENDIENTE (propia) |
+| REQ-11 rendimiento | AC-43 suite | suite completa | `pytest -q` | VERIFIED (459 PASS) |
 
 ## Brechas de trazabilidad
 
