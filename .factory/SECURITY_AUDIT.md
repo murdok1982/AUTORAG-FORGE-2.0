@@ -154,3 +154,52 @@ Ready for Production Delivery: APPROVED (local, monooperador, loopback)
 ```
 
 **Condición:** el veredicto aplica al despliegue local documentado. No autoriza exponer la API en redes no confiables ni afirmar escalado a millones de chunks.
+
+---
+
+## 8. RE-AUDITORÍA V4 — 2026-12-04
+
+**Alcance nuevo:** verificación canónica de citas, claims con contradicción,
+reindexación transaccional, outbox con leases, validación de embeddings y
+guardia de sandbox.
+
+### 8.1 Hallazgos y remediación
+
+| ID | Severidad | Hallazgo | Evidencia | Remediación | Estado |
+|---|---|---|---|---|---|
+| SEC-V4-01 | **CRITICAL** | `cross-spawn` 7.0.0–7.0.6 (dev, transitivo) con inyección de comandos en Windows | `npm audit` 2026-12-04 | `npm audit fix` en el árbol ext4; lockfile actualizado | **CORREGIDO** |
+| SEC-V4-02 | MEDIUM | Hash de cita ausente se omitía en vez de rechazarse | `citations.py` previo | `verify_citation(... require_hash=True)` en producción | **CORREGIDO** |
+| SEC-V4-03 | MEDIUM | Cita histórica sin procedencia ni motivo de rechazo | `citations` previo | migración 009 + `verification_json` | **CORREGIDO** |
+| SEC-V4-04 | MEDIUM | Reindexación podía dejar el documento sin chunks | `runner.py` previo | swap transaccional + historial | **CORREGIDO** |
+| SEC-V4-05 | MEDIUM | Outbox reintentaba indefinidamente un fallo persistente | `indexing.py` previo | leases, backoff, `max_attempts`, DLQ | **CORREGIDO** |
+| SEC-V4-06 | MEDIUM | Lote de embeddings inválido podía borrar el índice anterior | `indexing.py` previo | validación antes de borrar/escribir | **CORREGIDO** |
+| SEC-V4-07 | MEDIUM | Sandbox desactivable sin confirmación | `config.py` previo | `AUTORAG_ALLOW_UNSAFE_PARSER` | **CORREGIDO** |
+| SEC-V4-08 | LOW | KaTeX 0.16 advisory de prototype pollution | `npm audit` | `rehype-sanitize`; actualización breaking pendiente | ACEPTADO |
+
+### 8.2 Evidencia ejecutada
+
+```text
+$ uv run pip-audit
+No known vulnerabilities found
+
+$ npm audit --audit-level=high
+4 low severity vulnerabilities (KaTeX)
+0 critical, 0 high
+
+$ uv run pytest tests/security -q
+# ejecutado dentro de la suite completa V4
+```
+
+### 8.3 Veredicto V4
+
+```text
+CRITICAL: 0 (1 corregido: cross-spawn)
+HIGH:     0
+MEDIUM:   0 abiertos (6 corregidos)
+LOW:      4 aceptados (KaTeX; sin ruta de explotación con rehype-sanitize)
+
+Ready for Production Delivery: CONDITIONAL
+```
+
+**Condición:** la entrega sigue limitada a local, monooperador y loopback. No
+se autoriza exponerla en red ni declarar escalado a 1M de chunks sin benchmark.
