@@ -2,29 +2,34 @@
 
 from __future__ import annotations
 
+import hashlib
+
 from fastapi.testclient import TestClient
 
 from app.contracts import Citation
+
+DOC_SHA = "a" * 64
 
 
 def _seed_citation(client: TestClient, *, tamper: bool = False) -> tuple[str, str]:
     container = client.app.state.container
     doc = container.documents.create(
-        sha256="sha_conv",
+        sha256=DOC_SHA,
         title="Conversaciones",
         fmt="txt",
         file_path="library/sha_conv.txt",
         file_size=10,
     )
     content = "La recuperación híbrida combina BM25 con vectores densos."
+    content_hash = hashlib.sha256(content.encode()).hexdigest()
     with container.db.transaction() as conn:
         conn.execute(
             """
             INSERT INTO chunks(id, doc_id, version, chunk_type, char_start, char_end,
                 token_count, content_hash, parser_version, chunking_version, ordinal, content)
-            VALUES ('chk_conv',?,1,'text',0,?,6,'h','p','c',0,?)
+            VALUES ('chk_conv',?,1,'text',0,?,6,?,'p','c',0,?)
             """,
-            (doc["id"], len(content), content),
+            (doc["id"], len(content), content_hash, content),
         )
     conversation = container.chat.create_conversation("Prueba", "HYBRID")
     citation = Citation(
@@ -36,6 +41,10 @@ def _seed_citation(client: TestClient, *, tamper: bool = False) -> tuple[str, st
         page_end=1,
         chunk_id="chk_conv",
         excerpt="Fragmento manipulado" if tamper else content,
+        chunk_hash=content_hash,
+        doc_sha256=DOC_SHA,
+        doc_version=1,
+        source="txt",
     )
     message = container.chat.add_message(
         conversation["id"],
