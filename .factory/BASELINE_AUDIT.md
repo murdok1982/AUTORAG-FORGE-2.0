@@ -20,9 +20,22 @@
 | Frontend unit | `bash scripts/frontend.sh test` | **30 passed / 9 files** |
 | Frontend build | `bash scripts/frontend.sh build` | PASS (8,65 s) |
 
-> La cobertura se midió durante la iteración 1/2, antes de añadir todas las
-> pruebas nuevas; se repetirá al cierre. El valor 85 % no debe presentarse como
-> 90 %.
+> La primera medición (85 %) se tomó durante la iteración 1/2, antes de añadir
+> todas las pruebas. La medición final de V4 es la siguiente:
+
+| Comprobación final V4 | Comando | Resultado |
+|---|---|---|
+| Suite backend | `cd backend && uv run pytest -q` | **459 passed**, 1 warning, 213,12 s |
+| Cobertura | `uv run pytest --cov=app` | **87 %** (8533 stmts, 1133 miss) |
+| `rag/citations.py` | coverage | **90 %** |
+| `rag/claims.py` | coverage | **98 %** |
+| `vector/validation.py` | coverage | **94 %** |
+| `pipeline/indexing.py` | coverage | **89 %** |
+| Frontend unit | `bash scripts/frontend.sh test` | **31 passed / 9 files** |
+| `pip-audit` | `uv run pip-audit` | 0 vulnerabilidades |
+| `npm audit` | `npm audit --audit-level=high` | 0 critical / 0 high / 4 low |
+
+> 87 % < 90 %: la brecha se declara y no se rebaja el objetivo.
 
 ## 2. Hallazgos P0 (bloqueantes de integridad/seguridad)
 
