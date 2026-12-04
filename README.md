@@ -47,7 +47,7 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con una col
 | Motor | Qué hace |
 | --- | --- |
 | **01 · Ingestión** | Validación por magic bytes, SHA-256, deduplicación, copia inmutable, parsers PDF/EPUB/DOCX/TXT/MD, OCR selectivo (RapidOCR), extracción de figuras y VLM opcional. |
-| **02 · Indexación** | Chunking semántico con procedencia completa, embeddings locales, Qdrant embebido, FTS5/BM25, patrón Outbox y reconciliación. |
+| **02 · Indexación** | Chunking semántico con procedencia completa, embeddings locales validados, Qdrant embebido, FTS5/BM25, outbox con leases/backoff/DLQ, reindexación atómica con historial y reconciliación. |
 | **03 · Grafo** | Entidades tipadas, relaciones, claims, resolución con alias, comunidades, centralidad, puentes y cross-linking interdocumental. |
 | **04 · Reasoning** | RAG híbrido (BM25 + vectorial + RRF), GraphRAG, análisis de contradicciones, consultas con scope, streaming SSE y citas revalidadas. |
 | **05 · Evaluación** | Recall@K, Precision@K, MRR, nDCG, calidad de citas, datasets sintéticos/importados y benchmarks comparables. |
@@ -69,7 +69,10 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con una col
 | Motor / capacidad | Estado | Evidencia |
 | --- | --- | --- |
 | **04 · Adaptive Retrieval** | Planner determinista con intención, complejidad y etapas justificadas | `backend/app/rag/planner.py`, 12 pruebas |
-| **05 · Evidence Reasoning** | Claims atómicos, niveles 1–3 y estado `INSUFFICIENT_EVIDENCE` | `backend/app/rag/claims.py`, 10 pruebas |
+| **05 · Evidence Reasoning** | Claims con `SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONTRADICTED`, `INSUFFICIENT_EVIDENCE` y `UNVERIFIED`; segunda evaluación y registro de decisión | `backend/app/rag/claims.py`, 16 pruebas |
+| **04 · Citation Integrity** | Verificación separada de fuente, SHA-256, extracto, páginas, sección y scope; motivo de rechazo persistido | `citations.py`, migración 009, 23 pruebas |
+| **02 · Atomic Reindex** | Swap transaccional, historial de generaciones, rollback y poda | `chunks.py`, migración 011, 4 pruebas |
+| **06 · Resilient Outbox** | Idempotencia, leases, backoff con jitter y DLQ | `indexing.py`, migración 010, 6 pruebas |
 | **07 · Multimodal (texto estructurado)** | HTML, CSV, JSON, XML, XLSX y PPTX con límites y detección por contenido | `parsers/structured.py`, 16 pruebas |
 | **10 · Memory & Evolution** | Memoria con procedencia, TTL y auditoría; no se usa como evidencia | migración 006, 10 pruebas |
 | **12 · Model & Index Registry** | Artefactos inmutables por checksum, activación y rollback | migración 005, 9 pruebas |
@@ -78,14 +81,14 @@ No es una demo ni un conjunto de pantallas: es un producto operativo con una col
 | **SDK y SBOM** | Cliente Python loopback y SBOM CycloneDX local | `app/sdk`, `app/security/sbom.py` |
 | **03 · Temporal Graph** | Intervalos de validez, consultas `as_of` e historial de entidad | migración 008, 4 pruebas |
 
-Estados honestos: el respaldo semántico de claims es **léxico** (`lexical_overlap`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global de pruebas es 86 %, no 90 %. Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE.md` y `.factory/TECHNICAL_DEBT.md`.
+Estados honestos: el respaldo semántico de claims es **léxico y de bigramas** (`lexical_overlap+bigram`), no un modelo NLI; la expansión GraphRAG sigue limitada a dos saltos; y la cobertura global se mide en `.factory/BASELINE_AUDIT.md` (no se declara 90 % sin alcanzarlo). Ver `.factory/AUDIT_V3.md`, `.factory/BASELINE_AUDIT.md` y `.factory/TECHNICAL_DEBT.md`.
 
 ### Seguridad por diseño
 
 - Bind `127.0.0.1` por defecto, CORS explícito, CSP, `X-Frame-Options`, `nosniff`, rate limiting con `429`/`Retry-After`.
 - Validación de archivos: magic bytes, tamaño, ratio de descompresión, anti ZIP bomb, anti path traversal, XML sin entidades externas.
 - Prompt injection: los documentos se tratan como **datos no confiables**, sin herramientas ni efectos secundarios.
-- Citas verificadas contra `chunks.content` **y su SHA-256**; las citas inventadas o manipuladas se descartan y se reportan.
+- Citas verificadas contra documento, versión, `chunks.content`, **SHA-256**, extracto literal, páginas, sección y scope; las citas inventadas o manipuladas se descartan, se reportan y conservan su `rejection_code`.
 - **Scope hermético:** BM25, Qdrant, fallback léxico, expansión de vecinos y GraphRAG no pueden devolver documentos fuera del ámbito seleccionado (probado con dos corpus y motores caídos).
 - SSRF bloqueado con parser de URL + `ipaddress`: solo loopback real, sin credenciales/query/fragmento; `127.0.0.1.evil.com` se rechaza. El único destino saliente es Ollama local.
 - **Sesión administrativa** con cookie HttpOnly + SameSite=Strict, CSRF de doble envío, expiración, rotación y revocación. El token nunca se guarda en `localStorage`; las mutaciones cross-site se bloquean por `Origin`.
@@ -277,12 +280,12 @@ AUTORAG-FORGE-2.0/
 
 | Comprobación | Comando | Resultado |
 | --- | --- | --- |
-| Backend (408 tests) | `cd backend && uv run pytest -q` | **408 passed** |
-| Cobertura | `uv run pytest --cov=app` | **86 %** (8 142 statements) |
+| Backend (458 tests) | `cd backend && uv run pytest -q` | **458 passed** |
+| Cobertura | `uv run pytest --cov=app` | medida en `.factory/BASELINE_AUDIT.md` (< 90 %) |
 | Lint backend | `uv run ruff check app tests` | 0 errores |
-| Tipos backend | `uv run mypy app` | 0 errores (84 módulos) |
+| Tipos backend | `uv run mypy app` | 0 errores (104 módulos) |
 | Frontend tipos/lint | `bash scripts/frontend.sh typecheck && … lint` | 0 errores |
-| Frontend unitarios | `bash scripts/frontend.sh test` | **16 passed** |
+| Frontend unitarios | `bash scripts/frontend.sh test` | **31 passed** |
 | Build producción | `bash scripts/frontend.sh build` | OK (dist copiado) |
 | E2E Playwright | `bash scripts/frontend.sh e2e` | **1 flujo completo verde (7,2 s)** |
 | Dependencias Python | `uv run pip-audit` | **0 vulnerabilidades conocidas** |
