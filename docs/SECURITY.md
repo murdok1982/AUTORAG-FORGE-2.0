@@ -167,3 +167,27 @@ No publiques documentos privados ni exploits. Abre un issue privado en el reposi
   y **no** se inyecta en el prompt ni se presenta como evidencia.
 - El auditor de seguridad del supervisor bloquea la entrega si detecta
   fragmentos fuera del scope autorizado.
+
+## Endurecimiento V4 (2026-12-04)
+
+- **Citas:** `verify_citation` exige SHA-256 válido en producción; rechaza
+  hash ausente, malformado, contenido alterado, extracto inexistente, página
+  fuera del chunk, sección distinta y documento fuera de scope. Cada rechazo
+  deja `rejection_code` y `verification_json` persistidos.
+- **Claims:** una afirmación contradicha por polaridad o año bloquea la
+  entrega; no se promociona a `SUPPORTED` sin acuerdo entre dos evaluaciones
+  deterministas.
+- **Sandbox:** `AUTORAG_ALLOW_UNSAFE_PARSER=true` es obligatorio para ejecutar
+  parsers en el proceso principal.
+- **Outbox:** leases, backoff exponencial con jitter, `max_attempts` y DLQ
+  evitan reintentos infinitos ante un fallo persistente.
+- **Embeddings:** un lote con dimensión incorrecta, NaN, infinito, norma cero o
+  cardinalidad distinta se rechaza antes de borrar o escribir Qdrant.
+- **Dependencias:** `cross-spawn` crítico corregido (`npm audit fix`). Quedan
+  4 advisories LOW de KaTeX, sin ruta de explotación con `rehype-sanitize`.
+
+Evidencia: `tests/unit/test_citation_verification.py`,
+`tests/integration/test_citation_provenance.py`,
+`tests/unit/test_claim_support.py`, `tests/unit/test_outbox_resilience.py`,
+`tests/unit/test_embedding_validation.py` y
+`tests/unit/test_embedding_batch_atomicity.py`.
