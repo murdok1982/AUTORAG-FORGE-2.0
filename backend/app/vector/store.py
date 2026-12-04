@@ -13,6 +13,9 @@ from typing import Any
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
 
+from app.core.errors import ValidationError
+from app.vector.validation import validate_vector
+
 logger = logging.getLogger(__name__)
 
 
@@ -92,17 +95,36 @@ class VectorStore:
                 logger.error("No se pudo crear la colección %s: %s", name, self.error)
                 return False
 
-    def upsert(self, name: str, points: list[dict[str, Any]]) -> int:
+    def upsert(
+        self, name: str, points: list[dict[str, Any]], *, dim: int | None = None
+    ) -> int:
         if not self.available or not points:
             return 0
-        payload_points = [
-            qm.PointStruct(
-                id=point_id_for(str(p["id"])),
-                vector=p["vector"],
-                payload=p.get("payload", {}),
+        expected_dim = dim
+        if expected_dim is None:
+            first_vector = points[0].get("vector")
+            if not isinstance(first_vector, list) or not first_vector:
+                raise ValidationError("Punto vectorial sin vector válido")
+            expected_dim = len(first_vector)
+        payload_points: list[qm.PointStruct] = []
+        for index, point in enumerate(points):
+            if not point.get("id"):
+                raise ValidationError(
+                    "Punto vectorial sin identificador", details={"index": index}
+                )
+            vector = point.get("vector")
+            if not isinstance(vector, list):
+                raise ValidationError(
+                    "Punto vectorial sin vector válido", details={"index": index}
+                )
+            validate_vector(vector, dim=expected_dim, index=index)
+            payload_points.append(
+                qm.PointStruct(
+                    id=point_id_for(str(point["id"])),
+                    vector=[float(value) for value in vector],
+                    payload=point.get("payload", {}),
+                )
             )
-            for p in points
-        ]
         with self._lock:
             self.client.upsert(collection_name=name, points=payload_points, wait=True)
         return len(payload_points)
