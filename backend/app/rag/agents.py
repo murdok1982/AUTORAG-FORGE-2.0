@@ -180,9 +180,18 @@ class EvidenceOrchestrator:
         start = time.perf_counter()
         total = int(claim_summary.get("total", 0) or 0)
         unsupported = int(claim_summary.get("unsupported", 0) or 0)
+        contradicted = int(claim_summary.get("contradicted", 0) or 0)
         if not claims:
             self._step(
                 trace, "CLAIM_VERIFIER", "SKIPPED", "sin afirmaciones atómicas", start
+            )
+        elif contradicted:
+            self._step(
+                trace,
+                "CLAIM_VERIFIER",
+                "WARN",
+                f"{contradicted}/{total} afirmaciones contradicen la evidencia citada",
+                start,
             )
         elif unsupported:
             self._step(
@@ -205,9 +214,13 @@ class EvidenceOrchestrator:
         evidence_ok = trace.security_failed is False
         if claims and total and unsupported == total:
             evidence_ok = False
+        if contradicted:
+            evidence_ok = False
         trace.approved = trace.security_failed is False and evidence_ok
         if trace.security_failed:
             detail = "rechazado: fallo de seguridad"
+        elif contradicted:
+            detail = "rechazado: afirmaciones contradichas por la evidencia"
         elif not evidence_ok:
             detail = "rechazado: ninguna afirmación con respaldo"
         else:
