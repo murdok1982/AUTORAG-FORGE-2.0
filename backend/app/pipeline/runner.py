@@ -243,22 +243,27 @@ class PipelineRunner:
         result = chunker.chunk(doc["id"], parsed)
         if not result.chunks:
             raise StageFailed("El chunking no produjo fragmentos")
-        self.container.chunks.delete_by_doc(doc["id"])
-        with self.container.db.transaction() as conn:
-            conn.execute("DELETE FROM chapters WHERE doc_id=?", (doc["id"],))
-            for chapter in Chunker.chapters_to_rows(result.chapters):
-                conn.execute(
-                    "INSERT INTO chapters(id, doc_id, idx, title, page_start, page_end) "
-                    "VALUES (:id,:doc_id,:idx,:title,:page_start,:page_end)",
-                    chapter,
-                )
-        self.container.chunks.bulk_insert([chunk.to_row() for chunk in result.chunks])
+        existing_chunks = self.container.chunks.count(doc["id"])
+        generation = (
+            1
+            if existing_chunks == 0
+            else int(doc.get("chunk_generation") or 1) + 1
+        )
+        for chunk in result.chunks:
+            chunk.version = generation
+        rows = [chunk.to_row() for chunk in result.chunks]
+        chapters = Chunker.chapters_to_rows(result.chapters)
+        self.container.chunks.replace_document(doc["id"], rows, chapters, generation)
         self.container.documents.update(
-            doc["id"], chunking_version=profile.version, status="PROCESSING"
+            doc["id"],
+            chunking_version=profile.version,
+            chunk_generation=generation,
+            status="PROCESSING",
         )
         return {
             "chunks": len(result.chunks),
             "chapters": len(result.chapters),
+            "chunk_generation": generation,
             "chunking_version": profile.version,
             "chunking_profile": profile.to_dict(),
         }
@@ -318,6 +323,7 @@ class PipelineRunner:
                 f"Integridad: Qdrant tiene {vector_count} puntos y SQLite "
                 f"{self.container.chunks.count()} chunks"
             )
+        self.container.chunks.prune_history(doc["id"], keep_generations=2)
         self.container.documents.update(doc["id"], status="READY", error=None)
         import asyncio
 
