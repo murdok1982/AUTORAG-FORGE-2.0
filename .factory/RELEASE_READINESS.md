@@ -16,9 +16,22 @@
 | 5 | Seguridad: 0 CRITICAL/HIGH | **PENDIENTE RE-AUDITORÍA** | Auditoría 2026-11-27 previa a V4; hay código nuevo. |
 | 6 | README con instalación, env y ejecución | **SÍ** | `README.md`, `docs/INSTALLATION.md`. |
 | 7 | Backup/restore probado | **SÍ** | `tests/integration/test_backup.py`. |
-| 8 | Cobertura ≥ 90 % | **NO** | 85 % medido; módulos críticos por debajo. |
+| 8 | Cobertura ≥ 90 % | **NO** | 87 % medido; `citations` 90 %, `claims` 98 %, `validation` 94 %. |
 | 9 | Rendimiento ≥ 250k chunks | **NO** | Medido hasta 100k; 250k/500k/1M pendientes. |
 | 10 | Multimodal audio/vídeo | **NO** | Solo PDF/imágenes/OCR/VLM opcional. |
+
+## 1.1 Evidencia final V4 ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| Backend | **459 passed**, 1 warning |
+| Cobertura | **87 %** (8533 stmts, 1133 miss) |
+| Módulos críticos | `citations.py` 90 %, `claims.py` 98 %, `vector/validation.py` 94 %, `pipeline/indexing.py` 89 % |
+| Frontend | **31 Vitest passed**, typecheck/lint/build OK |
+| Backend lint/tipos | `ruff` y `mypy` limpios |
+| `pip-audit` | 0 vulnerabilidades |
+| `npm audit` | 0 critical / 0 high / 4 low (KaTeX) |
+| Migraciones | 001…011 aplicadas e idempotentes |
 
 ## 2. Garantías que sí se pueden afirmar
 
@@ -37,12 +50,12 @@
 | ID | Riesgo | Severidad | Acción |
 |---|---|---|---|
 | RR-01 | IDs AC duplicados y backlog inconsistente | ALTA | V4-009 |
-| RR-02 | Cobertura 85 % < 90 % | MEDIA | V4-010 |
+| RR-02 | Cobertura 87 % < 90 % | MEDIA | V4-010 |
 | RR-03 | Sin benchmark > 100k chunks | MEDIA | V4-011 |
 | RR-04 | Contradicciones temporales semánticas no detectadas | MEDIA | V4-012 |
 | RR-05 | Multimodal audio/vídeo ausente | MEDIA | V4-013 |
 | RR-06 | Respaldo semántico sin NLI real | MEDIA | V4-014 (declarado) |
-| RR-07 | Auditoría de seguridad no re-ejecutada sobre V4 | ALTA | V4-015 |
+| RR-07 | Auditoría AppSec formal de V4 incompleta (pip/npm y suite sí ejecutados) | MEDIA | V4-015 |
 | RR-08 | Sin cifrado en reposo | MEDIA | Aceptado con LUKS/ext4; documentar |
 
 ## 4. Condiciones para declarar APPROVED
