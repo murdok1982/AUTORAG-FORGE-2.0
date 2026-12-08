@@ -1,3 +1,11 @@
+<!-- MRDK-README-NOTICE -->
+> **MuRDoK · Aviso comercial** — Licencia detectada: **MIT**.  
+> Para licencias comerciales, soporte, despliegue privado o autorización: **gustavolobatoclara@gmail.com** · **+34 744 641 369**.  
+> La licencia MIT permite uso comercial con sus condiciones; este aviso ofrece contacto para aportaciones, soporte y servicios.  
+> Este aviso no sustituye la licencia del repositorio ni los derechos de terceros.
+
+---
+
 # AutoRAG-Forge 3.0
 
 ### Autonomous Local Knowledge Intelligence Engine
